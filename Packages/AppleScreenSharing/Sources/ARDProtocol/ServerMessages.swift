@@ -81,6 +81,27 @@ public struct Rectangle: Sendable, Equatable {
 public struct KeyboardSource: Sendable, Equatable {
     public var inputSourceID: String
     public var isSecureInputActive: Bool
+
+    public init(inputSourceID: String, isSecureInputActive: Bool) {
+        self.inputSourceID = inputSourceID
+        self.isSecureInputActive = isSecureInputActive
+    }
+
+    /// Whether the Mac is using an input method (such as Chinese Pinyin, Japanese or Korean)
+    /// rather than a direct keyboard layout.
+    ///
+    /// Input methods such as `com.apple.inputmethod.SCIM.ITABC` back their reverse key map in
+    /// `ScreensharingAgent` with a `uchr` layout (`PinyinKeyboard`) that replaces ASCII punctuation
+    /// with full-width characters, so keysym-only events for `.` or `?` miss the map and bypass the
+    /// input method as literal Unicode strings. Sending the US ANSI virtual key code instead lets
+    /// the input method translate the keystroke normally.
+    public var isInputMethod: Bool {
+        var id = inputSourceID.lowercased()
+        while id.hasSuffix("\0") { id.removeLast() }
+        return id.contains(".inputmethod.") || id.hasSuffix(".inputmethod")
+            || id == "com.apple.keylayout.pinyinkeyboard"
+            || id == "com.apple.keylayout.traditionalpinyinkeyboard"
+    }
 }
 
 /// The header of a pasteboard transfer and its compressed archive.

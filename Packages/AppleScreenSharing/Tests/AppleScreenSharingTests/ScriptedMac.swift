@@ -413,6 +413,20 @@ final class ScriptedMac: Sendable {
         send(Self.update(rectangles: [(x, y, 0, 0, Encoding.appleCursorPosition.rawValue, Data())]))
     }
 
+    /// Reports the Mac's current keyboard input source and secure-input state (encoding `0x455`).
+    func sendKeyboardSource(_ inputSourceID: String, isSecureInputActive: Bool = false) {
+        let name = Data(inputSourceID.utf8)
+        let payloadLength = UInt16(8 + name.count)
+        let flags: UInt32 = isSecureInputActive ? 1 : 0
+        var body = Data()
+        body.append(contentsOf: [UInt8(payloadLength >> 8), UInt8(payloadLength & 0xff)])
+        body.append(contentsOf: [0, 1]) // version 1
+        body.append(contentsOf: [UInt8((flags >> 24) & 0xff), UInt8((flags >> 16) & 0xff), UInt8((flags >> 8) & 0xff), UInt8(flags & 0xff)])
+        body.append(contentsOf: [UInt8(name.count >> 8), UInt8(name.count & 0xff)])
+        body.append(name)
+        send(Self.update(rectangles: [(0, 0, 0, 0, Encoding.appleKeyboardSource.rawValue, body)]))
+    }
+
     static let ownDragToken: UInt32 = 1
 
     /// A drag of files begins on the Mac under the pointer. A Mac announces it, unasked, to the

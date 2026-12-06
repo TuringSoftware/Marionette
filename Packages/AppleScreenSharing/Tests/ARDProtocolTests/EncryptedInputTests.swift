@@ -4,6 +4,7 @@
 import ARDProtocol
 import ARDTestSupport
 import Foundation
+import RemoteDesktopCore
 import Testing
 
 /// The blocks inside `EncryptedInputEvent` messages, against two that Screen Sharing.app sent to
@@ -20,15 +21,28 @@ import Testing
         #expect(EncryptedInputEvent.parse(block: Self.recordedPointer) == .pointer(buttonMask: 1, x: 1914, y: 140))
     }
 
-    /// This client names a key by its keysym alone: the six bytes where Screen Sharing.app puts
-    /// its keyboard's type and the key's code stay zero. Everything before them is the same.
-    @Test func aKeyBlockMatchesScreenSharingsUpToTheKeyCode() {
+    /// With keyboard type and virtual key code filled in, the block matches Screen Sharing.app
+    /// byte for byte.
+    @Test func aKeyBlockMatchesScreenSharingsExactly() {
+        let block = EncryptedInputEvent.keyBlock(
+            keysym: 0x63,
+            isDown: true,
+            elapsedMicroseconds: 1_595_257,
+            keyboardType: 0x5b,
+            virtualKeyCode: 0x08
+        )
+        #expect(block == Self.recordedKey)
+        #expect(EncryptedInputEvent.parse(block: Self.recordedKey) == .key(keysym: 0x63, isDown: true, keyboardType: 0x5b, virtualKeyCode: 0x08))
+    }
+
+    /// Leaving keyboard type and virtual key code out keeps the trailing six bytes zero, so the
+    /// Mac maps the keysym through its own layout.
+    @Test func aKeysymOnlyKeyBlockLeavesTheTrailingSixBytesZero() {
         let block = EncryptedInputEvent.keyBlock(keysym: 0x63, isDown: true, elapsedMicroseconds: 1_595_257)
         #expect(block.count == EncryptedInputEvent.blockLength)
         #expect(block.prefix(10) == Self.recordedKey.prefix(10))
         #expect(block.suffix(6) == Data(count: 6))
-        #expect(EncryptedInputEvent.parse(block: Self.recordedKey) == .key(keysym: 0x63, isDown: true))
-        #expect(EncryptedInputEvent.parse(block: block) == .key(keysym: 0x63, isDown: true))
+        #expect(EncryptedInputEvent.parse(block: block) == .key(keysym: 0x63, isDown: true, keyboardType: 0, virtualKeyCode: 0))
     }
 
     @Test func blocksReadBackAsWhatWasPutIn() {
@@ -42,20 +56,30 @@ import Testing
         }
         // A keysym from every range the keyboard sends: Latin-1, a function key, a modifier, and
         // a Unicode keysym; a pointer's marker byte in the time must not make a key a pointer event.
-        for (keysym, isDown, elapsed) in [(0x61, true, 0), (0xffbe, false, 250_000), (0xffeb, true, .max), (0x0100_20ac, false, 0xff00_00ff)] as [(UInt32, Bool, UInt32)] {
-            let block = EncryptedInputEvent.keyBlock(keysym: keysym, isDown: isDown, elapsedMicroseconds: elapsed)
+        for (keysym, isDown, elapsed, kbdType, vk) in [
+            (0x61, true, 0, 0x28, 0x00),
+            (0xffbe, false, 250_000, 0x28, 0x7a),
+            (0xffeb, true, .max, 0x5b, 0x37),
+            (0x0100_20ac, false, 0xff00_00ff, 0, 0),
+        ] as [(UInt32, Bool, UInt32, UInt16, UInt16)] {
+            let block = EncryptedInputEvent.keyBlock(
+                keysym: keysym,
+                isDown: isDown,
+                elapsedMicroseconds: elapsed,
+                keyboardType: kbdType,
+                virtualKeyCode: vk
+            )
             #expect(block.count == EncryptedInputEvent.blockLength)
-            #expect(EncryptedInputEvent.parse(block: block) == .key(keysym: keysym, isDown: isDown))
+            #expect(EncryptedInputEvent.parse(block: block) == .key(keysym: keysym, isDown: isDown, keyboardType: kbdType, virtualKeyCode: vk))
             #expect(block.dropFirst(6).prefix(4).reduce(UInt32(0)) { $0 << 8 | UInt32($1) } == elapsed)
         }
     }
 
-    /// No flag is set on anything this client sends. On a pointer event bit 0 would say that the
-    /// viewer supplies the click count (in bits 1–3), and on a key event bit 1 that the Mac should
-    /// go by the key code in the block; with neither, the Mac counts clicks from the elapsed times
-    /// and maps the keysym itself.
-    @Test func noFlagIsSetOnWhatThisClientSends() {
+    /// Pointer events and keysym-only key events send no flags; key events carrying a macOS virtual
+    /// key code set both bit 0 and bit 1 (`0x03`), as `screensharingd` checks both bits.
+    @Test func flagsMatchWhatScreensharingdReads() {
         #expect(EncryptedInputEvent.plainFlags == 0x00)
+        #expect(EncryptedInputEvent.keyCodeFlags == 0x03)
     }
 
     @Test func theMessageIsTheTypeTheFlagsAndTheSealedBlock() {
@@ -85,6 +109,85 @@ import Testing
             if length == 16, Bool.random(using: &generator) { bytes[Bool.random(using: &generator) ? 0 : 10] = 0xff }
             let event = EncryptedInputEvent.parse(block: Data(bytes))
             if length != 16 { #expect(event == nil) }
+        }
+    }
+}
+
+@Suite struct MacVirtualKeyCodeTests {
+    @Test func mapsPhysicalKeysToMacOSVirtualKeyCodes() {
+        #expect(MacVirtualKeyCode.ansiKeyboardType == 0x28)
+        let samples: [(KeyCode, UInt16)] = [
+            (.a, 0x00), (.s, 0x01), (.c, 0x08), (.w, 0x0D), (.e, 0x0E), (.m, 0x2E),
+            (.digit1, 0x12), (.digit5, 0x17), (.digit6, 0x16), (.digit0, 0x1D),
+            (.returnOrEnter, 0x24), (.tab, 0x30), (.space, 0x31), (.graveAccent, 0x32),
+            (.deleteBackward, 0x33), (.escape, 0x35), (.deleteForward, 0x75),
+            (.rightCommand, 0x36), (.leftCommand, 0x37), (.leftShift, 0x38), (.capsLock, 0x39),
+            (.leftOption, 0x3A), (.leftControl, 0x3B), (.rightShift, 0x3C),
+            (.rightOption, 0x3D), (.rightControl, 0x3E),
+            (.f1, 0x7A), (.f12, 0x6F), (.f17, 0x40), (.f20, 0x5A),
+            (.home, 0x73), (.pageUp, 0x74), (.end, 0x77), (.pageDown, 0x79),
+            (.leftArrow, 0x7B), (.rightArrow, 0x7C), (.downArrow, 0x7D), (.upArrow, 0x7E),
+            (.keypad0, 0x52), (.keypad8, 0x5B), (.keypad9, 0x5C), (.keypadEnter, 0x4C),
+            (.nonUSBackslash, 0x0A), (.nonUSPound, 0x2A), (.application, 0x6E),
+        ]
+        for (key, expected) in samples {
+            #expect(MacVirtualKeyCode.forKey(key) == expected, "\(key)")
+        }
+    }
+
+    /// `ScreensharingAgent` drops virtual key code `0x72` (Help/Insert) when `useKeyCode` is set,
+    /// and keys without a Mac virtual key code fall back to keysym-only events.
+    @Test func keysWithoutAMacVirtualKeyCodeAreLeftUnmapped() {
+        for key in [KeyCode.insert, .printScreen, .scrollLock, .pause, .function] {
+            #expect(MacVirtualKeyCode.forKey(key) == nil, "\(key)")
+        }
+        // Neither Help (0x72) nor Function (0x3f) may be emitted for any HID usage.
+        for raw: UInt16 in 0...0xFF {
+            let vk = MacVirtualKeyCode.forKey(KeyCode(rawValue: raw))
+            #expect(vk != 0x72 && vk != 0x3F, "raw HID \(raw) mapped to \(String(describing: vk))")
+        }
+    }
+
+    @Test func mapsPrintableUSCharactersToANSIVirtualKeyCodes() throws {
+        let printable = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`~!@#$%^&*()-_=+[{]}\\|;:'\",<.>/? "
+        for character in printable {
+            let stroke = try #require(MacVirtualKeyCode.ansiKey(for: character), "no ANSI key for \(character)")
+            #expect(stroke.virtualKeyCode <= 0x32, "\(character) mapped to \(stroke.virtualKeyCode)")
+        }
+        #expect(MacVirtualKeyCode.ansiKey(for: ".") == .init(virtualKeyCode: 0x2F, needsShift: false))
+        #expect(MacVirtualKeyCode.ansiKey(for: ">") == .init(virtualKeyCode: 0x2F, needsShift: true))
+        #expect(MacVirtualKeyCode.ansiKey(for: ",") == .init(virtualKeyCode: 0x2B, needsShift: false))
+        #expect(MacVirtualKeyCode.ansiKey(for: "?") == .init(virtualKeyCode: 0x2C, needsShift: true))
+        #expect(MacVirtualKeyCode.ansiKey(for: "a") == .init(virtualKeyCode: 0x00, needsShift: false))
+        #expect(MacVirtualKeyCode.ansiKey(for: "A") == .init(virtualKeyCode: 0x00, needsShift: true))
+        #expect(MacVirtualKeyCode.ansiKey(for: " ") == .init(virtualKeyCode: 0x31, needsShift: false))
+        for unmapped: Character in ["é", "。", "\n", "\t"] {
+            #expect(MacVirtualKeyCode.ansiKey(for: unmapped) == nil, "\(unmapped)")
+        }
+    }
+
+    @Test func recognisesMacInputMethodsApartFromKeyboardLayouts() {
+        for ime in [
+            "com.apple.inputmethod.SCIM.ITABC",
+            "com.apple.inputmethod.TCIM.Pinyin",
+            "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese",
+            "com.apple.inputmethod.Korean.2SetKorean",
+            "im.rime.inputmethod.Squirrel.Hans",
+            "com.apple.keylayout.PinyinKeyboard",
+            "com.apple.keylayout.TraditionalPinyinKeyboard",
+            "com.apple.inputmethod.SCIM.ITABC\0",
+        ] {
+            #expect(KeyboardSource(inputSourceID: ime, isSecureInputActive: false).isInputMethod, "\(ime)")
+        }
+        for layout in [
+            "com.apple.keylayout.ABC",
+            "com.apple.keylayout.US",
+            "com.apple.keylayout.German",
+            "com.apple.keylayout.French",
+            "com.apple.keylayout.Dvorak",
+            "",
+        ] {
+            #expect(!KeyboardSource(inputSourceID: layout, isSecureInputActive: false).isInputMethod, "\(layout)")
         }
     }
 }

@@ -253,12 +253,34 @@ and High Performance alike *(captured, then observed in both modes)*.
   `00 00`, `u16` keyboard type (`0x5b` from Apple's viewer), `u16` virtual key code. Recorded:
   `ff 01 00 00 00 63 00 18 57 79 00 00 00 5b 00 08` is "c" going down (key code 8). Apple's viewer
   sends flags `03`.
-- **Bit 1 of a key's flags means "use the key code in the block"**. With flags `03` and the last six
-  bytes zero, ⌘Space did nothing. With flags `00` or `01` and those bytes zero, typing (Shift,
-  digits, punctuation, ⌘Space) worked exactly as with plain `0x04` events: the Mac maps the keysym
-  itself.
-- Flags `00` on every key and pointer event, with no key code, work for typing, ⌘Space, double
-  clicks, and drags in both directions.
+- **Both bit 0 and bit 1 of a key's flags (`0x03`) are required for virtual key codes**
+  *(static analysis of `screensharingd`, matching observed behaviour)*. `HandleV2KeyMouseEvent`
+  requires bit 0 (`0x01`) and `ProcessKey` requires bit 1 (`0x02`) for viewers reporting OS major >
+  10. With flags `03` and the last six bytes zero, ⌘Space did nothing. With flags `00` or `01` and
+  those bytes zero, the Mac maps the keysym itself as with plain `0x04` events.
+- **Keysym-only key events strip Option and Shift on printable keys** *(static analysis of
+  ScreensharingAgent, matching observed behaviour)*. Without virtual key-code dispatch (flags `00`
+  or plain `0x04`), ScreensharingAgent resolves the keysym and masks out Option and Shift whenever
+  Command is not held, restoring them only for non-printable and control keys (Return, Tab, Space,
+  Delete, Escape, arrows, function and navigation keys). Option-only shortcuts on printable keys
+  therefore require flags `03` with a keyboard type (such as `0x28`, ANSI) and macOS virtual key
+  code. ScreensharingAgent still falls back to the keysym field while Secure Input is active, so
+  both fields must be populated, and it drops virtual key code `0x72` (Help/Insert, "ignore help
+  key").
+- **Keysym-only events for ASCII punctuation bypass Chinese input methods** *(static analysis of
+  ScreensharingAgent and TIS `uchr` inspection, matching observed behaviour)*. Without virtual
+  key-code dispatch, `KeyMapDictionary_ConvertKeysym` looks up the keysym in a reverse map built
+  from `TISCopyCurrentKeyboardLayoutInputSource`'s `uchr` table. For Simplified and Traditional
+  Pinyin (`com.apple.inputmethod.SCIM.ITABC` / `TCIM.Pinyin`), the underlying `PinyinKeyboard`
+  layout maps letters and digits to ASCII (so keysym-only letters post their physical key codes and
+  compose normally), but replaces 21 ASCII punctuation characters (including `.`, `,` and `?`) with
+  full-width equivalents (`。`, `，`, `？`). Those ASCII keysyms miss the map ("value is NULL in
+  dict") and fall back to `CGEventCreateKeyboardEvent` with virtual key code `0` plus
+  `CGEventKeyboardSetUnicodeString`, which bypasses the input method and inserts literal ASCII.
+  Sending flags `03` with keyboard type `0x28` and the ANSI virtual key code (bracketed with Shift
+  for shifted punctuation) posts the physical key so the input method translates it.
+- Flags `00` on pointer events, and on keysym-only key events (such as inserted text), work for
+  typing, double clicks and drags in both directions.
 - ScreensharingAgent ignores a pointer event whose clamped position and button mask equal the last
   ones it posted ("same event - ignore" in its log); that state outlives a viewer's session
   *(static analysis)*.
