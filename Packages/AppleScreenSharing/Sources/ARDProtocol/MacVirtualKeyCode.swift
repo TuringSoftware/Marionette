@@ -19,6 +19,50 @@ public enum MacVirtualKeyCode {
         table[key]
     }
 
+    /// A US ANSI keystroke that types a single printable character: its macOS virtual key code and
+    /// whether Shift must be held.
+    public struct ANSIKeystroke: Sendable, Hashable {
+        public var virtualKeyCode: UInt16
+        public var needsShift: Bool
+
+        public init(virtualKeyCode: UInt16, needsShift: Bool) {
+            self.virtualKeyCode = virtualKeyCode
+            self.needsShift = needsShift
+        }
+    }
+
+    /// The US ANSI virtual key code that types `character`, and whether Shift must be held, or
+    /// `nil` for characters not on the US ANSI layout.
+    public static func ansiKey(for character: Character) -> ANSIKeystroke? {
+        ansiByCharacter[character]
+    }
+
+    private static let ansiByCharacter: [Character: ANSIKeystroke] = {
+        let rows: [(key: KeyCode, plain: Character, shifted: Character)] = [
+            (.a, "a", "A"), (.b, "b", "B"), (.c, "c", "C"), (.d, "d", "D"), (.e, "e", "E"), (.f, "f", "F"),
+            (.g, "g", "G"), (.h, "h", "H"), (.i, "i", "I"), (.j, "j", "J"), (.k, "k", "K"), (.l, "l", "L"),
+            (.m, "m", "M"), (.n, "n", "N"), (.o, "o", "O"), (.p, "p", "P"), (.q, "q", "Q"), (.r, "r", "R"),
+            (.s, "s", "S"), (.t, "t", "T"), (.u, "u", "U"), (.v, "v", "V"), (.w, "w", "W"), (.x, "x", "X"),
+            (.y, "y", "Y"), (.z, "z", "Z"),
+            (.digit1, "1", "!"), (.digit2, "2", "@"), (.digit3, "3", "#"), (.digit4, "4", "$"),
+            (.digit5, "5", "%"), (.digit6, "6", "^"), (.digit7, "7", "&"), (.digit8, "8", "*"),
+            (.digit9, "9", "("), (.digit0, "0", ")"),
+            (.hyphen, "-", "_"), (.equal, "=", "+"), (.openBracket, "[", "{"), (.closeBracket, "]", "}"),
+            (.backslash, "\\", "|"), (.semicolon, ";", ":"), (.quote, "'", "\""), (.graveAccent, "`", "~"),
+            (.comma, ",", "<"), (.period, ".", ">"), (.slash, "/", "?"),
+        ]
+        var result: [Character: ANSIKeystroke] = [:]
+        if let space = table[.space] {
+            result[" "] = ANSIKeystroke(virtualKeyCode: space, needsShift: false)
+        }
+        for row in rows {
+            guard let vk = table[row.key] else { continue }
+            result[row.plain] = ANSIKeystroke(virtualKeyCode: vk, needsShift: false)
+            result[row.shifted] = ANSIKeystroke(virtualKeyCode: vk, needsShift: true)
+        }
+        return result
+    }()
+
     private static let table: [KeyCode: UInt16] = [
         // Letters
         .a: 0x00, .s: 0x01, .d: 0x02, .f: 0x03, .h: 0x04, .g: 0x05,

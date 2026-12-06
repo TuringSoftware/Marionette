@@ -143,6 +143,86 @@ private extension RemoteSession {
         await session.disconnect()
     }
 
+    /// While the Mac uses an input method (such as Chinese Pinyin), single typed ASCII characters
+    /// carry their US ANSI virtual key code (`keyCodeFlags`) so `ScreensharingAgent` posts the
+    /// physical key instead of bypassing the input method with a literal Unicode string. Shifted
+    /// punctuation brackets with synthetic Shift unless Shift is already held; multi-character
+    /// text, non-ASCII text, direct keyboard layouts and Secure Input stay keysym-only.
+    @Test func singleCharacterTextUsesVirtualKeyCodesWhileAnInputMethodIsActive() async throws {
+        let (session, mac) = try await connect()
+        let core = try #require((session as? ARDSession)?.core)
+        let ansi = MacVirtualKeyCode.ansiKeyboardType
+
+        mac.sendKeyboardSource("com.apple.inputmethod.SCIM.ITABC")
+        await until("the Chinese input source") {
+            core.shared.withLock { $0.keyboardSource?.inputSourceID == "com.apple.inputmethod.SCIM.ITABC" }
+        }
+
+        // Plain punctuation (`.` → `。`) goes out with its virtual key code and keysym.
+        session.input.send(.text("."))
+        // Shifted punctuation (`?` → `？`) brackets with synthetic Left Shift.
+        session.input.send(.text("?"))
+        // When Shift is already held, no duplicate Shift is synthesised or released.
+        session.key(.leftShift, nil, .down)
+        session.input.send(.text("?"))
+        session.key(.leftShift, nil, .up)
+        // Multi-character text (paste/password/dictation) and non-ASCII text stay keysym-only.
+        session.input.send(.text("a."))
+        session.input.send(.text("。"))
+        await until("the IME text events") { mac.sealedInput.count >= 16 }
+
+        let imeEvents = mac.sealedInput
+        #expect(imeEvents.prefix(10).allSatisfy { $0.flags == EncryptedInputEvent.keyCodeFlags })
+        #expect(imeEvents.prefix(10).map { EncryptedInputEvent.parse(block: $0.block) } == [
+            // `.`
+            .key(keysym: 0x2E, isDown: true, keyboardType: ansi, virtualKeyCode: 0x2F),
+            .key(keysym: 0x2E, isDown: false, keyboardType: ansi, virtualKeyCode: 0x2F),
+            // `?` with synthetic Left Shift
+            .key(keysym: Keysym.shiftLeft, isDown: true, keyboardType: ansi, virtualKeyCode: 0x38),
+            .key(keysym: 0x3F, isDown: true, keyboardType: ansi, virtualKeyCode: 0x2C),
+            .key(keysym: 0x3F, isDown: false, keyboardType: ansi, virtualKeyCode: 0x2C),
+            .key(keysym: Keysym.shiftLeft, isDown: false, keyboardType: ansi, virtualKeyCode: 0x38),
+            // held Left Shift + `?` + release Left Shift
+            .key(keysym: Keysym.shiftLeft, isDown: true, keyboardType: ansi, virtualKeyCode: 0x38),
+            .key(keysym: 0x3F, isDown: true, keyboardType: ansi, virtualKeyCode: 0x2C),
+            .key(keysym: 0x3F, isDown: false, keyboardType: ansi, virtualKeyCode: 0x2C),
+            .key(keysym: Keysym.shiftLeft, isDown: false, keyboardType: ansi, virtualKeyCode: 0x38),
+        ])
+        let literalEvents = Array(imeEvents.dropFirst(10))
+        #expect(literalEvents.allSatisfy { $0.flags == EncryptedInputEvent.plainFlags })
+        #expect(literalEvents.allSatisfy { $0.block.suffix(6) == Data(count: 6) })
+        #expect(literalEvents.map(\.event) == [
+            .key(keysym: 0x61, isDown: true), .key(keysym: 0x61, isDown: false),
+            .key(keysym: 0x2E, isDown: true), .key(keysym: 0x2E, isDown: false),
+            .key(keysym: 0x0100_3002, isDown: true), .key(keysym: 0x0100_3002, isDown: false),
+        ])
+
+        // Secure Input disables virtual key codes even while the IME is selected.
+        mac.sendKeyboardSource("com.apple.inputmethod.SCIM.ITABC", isSecureInputActive: true)
+        await until("secure input active") {
+            core.shared.withLock { $0.keyboardSource?.isSecureInputActive == true }
+        }
+        session.input.send(.text("."))
+        await until("the secure-input text") { mac.sealedInput.count >= 18 }
+        let secureEvents = Array(mac.sealedInput.suffix(2))
+        #expect(secureEvents.allSatisfy { $0.flags == EncryptedInputEvent.plainFlags })
+        #expect(secureEvents.map(\.event) == [.key(keysym: 0x2E, isDown: true), .key(keysym: 0x2E, isDown: false)])
+
+        // Switching to a direct keyboard layout returns `.text` to keysym-only so non-US layouts
+        // are not remapped through US key positions.
+        mac.sendKeyboardSource("com.apple.keylayout.German", isSecureInputActive: false)
+        await until("the German layout") {
+            core.shared.withLock { $0.keyboardSource?.inputSourceID == "com.apple.keylayout.German" }
+        }
+        session.input.send(.text("."))
+        await until("the German-layout text") { mac.sealedInput.count >= 20 }
+        let germanEvents = Array(mac.sealedInput.suffix(2))
+        #expect(germanEvents.allSatisfy { $0.flags == EncryptedInputEvent.plainFlags })
+        #expect(germanEvents.map(\.event) == [.key(keysym: 0x2E, isDown: true), .key(keysym: 0x2E, isDown: false)])
+
+        await session.disconnect()
+    }
+
     /// A non-Mac server (`keyStyle == .standard`) never gets macOS virtual key codes even when
     /// input is encrypted.
     @Test func nonMacKeyStyleStaysKeysymOnly() async throws {

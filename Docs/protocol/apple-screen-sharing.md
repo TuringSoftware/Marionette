@@ -267,6 +267,18 @@ and High Performance alike *(captured, then observed in both modes)*.
   code. ScreensharingAgent still falls back to the keysym field while Secure Input is active, so
   both fields must be populated, and it drops virtual key code `0x72` (Help/Insert, "ignore help
   key").
+- **Keysym-only events for ASCII punctuation bypass Chinese input methods** *(static analysis of
+  ScreensharingAgent and TIS `uchr` inspection, matching observed behaviour)*. Without virtual
+  key-code dispatch, `KeyMapDictionary_ConvertKeysym` looks up the keysym in a reverse map built
+  from `TISCopyCurrentKeyboardLayoutInputSource`'s `uchr` table. For Simplified and Traditional
+  Pinyin (`com.apple.inputmethod.SCIM.ITABC` / `TCIM.Pinyin`), the underlying `PinyinKeyboard`
+  layout maps letters and digits to ASCII (so keysym-only letters post their physical key codes and
+  compose normally), but replaces 21 ASCII punctuation characters (including `.`, `,` and `?`) with
+  full-width equivalents (`。`, `，`, `？`). Those ASCII keysyms miss the map ("value is NULL in
+  dict") and fall back to `CGEventCreateKeyboardEvent` with virtual key code `0` plus
+  `CGEventKeyboardSetUnicodeString`, which bypasses the input method and inserts literal ASCII.
+  Sending flags `03` with keyboard type `0x28` and the ANSI virtual key code (bracketed with Shift
+  for shifted punctuation) posts the physical key so the input method translates it.
 - Flags `00` on pointer events, and on keysym-only key events (such as inserted text), work for
   typing, double clicks and drags in both directions.
 - ScreensharingAgent ignores a pointer event whose clamped position and button mask equal the last

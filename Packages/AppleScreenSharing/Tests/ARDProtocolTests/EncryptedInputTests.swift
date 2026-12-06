@@ -147,4 +147,47 @@ import Testing
             #expect(vk != 0x72 && vk != 0x3F, "raw HID \(raw) mapped to \(String(describing: vk))")
         }
     }
+
+    @Test func mapsPrintableUSCharactersToANSIVirtualKeyCodes() throws {
+        let printable = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`~!@#$%^&*()-_=+[{]}\\|;:'\",<.>/? "
+        for character in printable {
+            let stroke = try #require(MacVirtualKeyCode.ansiKey(for: character), "no ANSI key for \(character)")
+            #expect(stroke.virtualKeyCode <= 0x32, "\(character) mapped to \(stroke.virtualKeyCode)")
+        }
+        #expect(MacVirtualKeyCode.ansiKey(for: ".") == .init(virtualKeyCode: 0x2F, needsShift: false))
+        #expect(MacVirtualKeyCode.ansiKey(for: ">") == .init(virtualKeyCode: 0x2F, needsShift: true))
+        #expect(MacVirtualKeyCode.ansiKey(for: ",") == .init(virtualKeyCode: 0x2B, needsShift: false))
+        #expect(MacVirtualKeyCode.ansiKey(for: "?") == .init(virtualKeyCode: 0x2C, needsShift: true))
+        #expect(MacVirtualKeyCode.ansiKey(for: "a") == .init(virtualKeyCode: 0x00, needsShift: false))
+        #expect(MacVirtualKeyCode.ansiKey(for: "A") == .init(virtualKeyCode: 0x00, needsShift: true))
+        #expect(MacVirtualKeyCode.ansiKey(for: " ") == .init(virtualKeyCode: 0x31, needsShift: false))
+        for unmapped: Character in ["é", "。", "\n", "\t"] {
+            #expect(MacVirtualKeyCode.ansiKey(for: unmapped) == nil, "\(unmapped)")
+        }
+    }
+
+    @Test func recognisesMacInputMethodsApartFromKeyboardLayouts() {
+        for ime in [
+            "com.apple.inputmethod.SCIM.ITABC",
+            "com.apple.inputmethod.TCIM.Pinyin",
+            "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese",
+            "com.apple.inputmethod.Korean.2SetKorean",
+            "im.rime.inputmethod.Squirrel.Hans",
+            "com.apple.keylayout.PinyinKeyboard",
+            "com.apple.keylayout.TraditionalPinyinKeyboard",
+            "com.apple.inputmethod.SCIM.ITABC\0",
+        ] {
+            #expect(KeyboardSource(inputSourceID: ime, isSecureInputActive: false).isInputMethod, "\(ime)")
+        }
+        for layout in [
+            "com.apple.keylayout.ABC",
+            "com.apple.keylayout.US",
+            "com.apple.keylayout.German",
+            "com.apple.keylayout.French",
+            "com.apple.keylayout.Dvorak",
+            "",
+        ] {
+            #expect(!KeyboardSource(inputSourceID: layout, isSecureInputActive: false).isInputMethod, "\(layout)")
+        }
+    }
 }

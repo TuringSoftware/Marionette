@@ -188,7 +188,8 @@ final class ARDSessionCore: Sendable, InputSink {
         /// High Performance: when the Mac answered the latest offer, while no display change is out.
         /// Its reports on every leg follow within a second.
         var lastAnswerAt: ContinuousClock.Instant?
-        var isSecureInputActive: Bool?
+        /// The Mac's latest reported input source and secure-input state (`0x455`).
+        var keyboardSource: KeyboardSource?
         /// The Mac's own displays are asleep (status 5) rather than awake (status 6).
         var areRemoteDisplaysAsleep = false
         /// The Mac said it takes no input from this viewer (status 10) and has not said otherwise since.
@@ -447,9 +448,25 @@ final class ARDSessionCore: Sendable, InputSink {
                     messages.append(keyMessage(keysym: pressed.keysym, virtualKeyCode: pressed.virtualKeyCode, isDown: false, &shared))
                 }
             case .text(let text):
-                for keysym in text.flatMap({ X11Keysym.keysyms(for: $0, style: keyStyle) }) {
-                    messages.append(keyMessage(keysym: keysym, isDown: true, &shared))
-                    messages.append(keyMessage(keysym: keysym, isDown: false, &shared))
+                if let typed = Self.inputMethodKeystroke(
+                    for: text, keyStyle: keyStyle, hasInputCipher: inputCipher != nil, keyboardSource: shared.keyboardSource
+                ) {
+                    let shiftAlreadyDown = shared.keysDown[.position(.leftShift)] != nil || shared.keysDown[.position(.rightShift)] != nil
+                    let needsSyntheticShift = typed.needsShift && !shiftAlreadyDown
+                    let shiftKeyCode = MacVirtualKeyCode.forKey(.leftShift)
+                    if needsSyntheticShift {
+                        messages.append(keyMessage(keysym: Keysym.shiftLeft, virtualKeyCode: shiftKeyCode, isDown: true, &shared))
+                    }
+                    messages.append(keyMessage(keysym: typed.keysym, virtualKeyCode: typed.virtualKeyCode, isDown: true, &shared))
+                    messages.append(keyMessage(keysym: typed.keysym, virtualKeyCode: typed.virtualKeyCode, isDown: false, &shared))
+                    if needsSyntheticShift {
+                        messages.append(keyMessage(keysym: Keysym.shiftLeft, virtualKeyCode: shiftKeyCode, isDown: false, &shared))
+                    }
+                } else {
+                    for keysym in text.flatMap({ X11Keysym.keysyms(for: $0, style: keyStyle) }) {
+                        messages.append(keyMessage(keysym: keysym, isDown: true, &shared))
+                        messages.append(keyMessage(keysym: keysym, isDown: false, &shared))
+                    }
                 }
             case .pointer(let pointer):
                 guard pointer.layoutGeneration == shared.layout.generation,
@@ -885,6 +902,25 @@ final class ARDSessionCore: Sendable, InputSink {
         let elapsed = now - last
         let microseconds = elapsed.components.seconds * 1_000_000 + elapsed.components.attoseconds / 1_000_000_000_000
         return UInt32(clamping: microseconds)
+    }
+
+    /// Resolves a single typed ASCII character to its US ANSI virtual key code when the Mac is
+    /// using an input method, so `ScreensharingAgent` posts the physical key instead of bypassing
+    /// the input method with a literal Unicode string. Multi-character text (pastes, passwords,
+    /// dictation) and non-IME layouts stay keysym-only.
+    static func inputMethodKeystroke(
+        for text: String,
+        keyStyle: X11Keysym.ModifierStyle,
+        hasInputCipher: Bool,
+        keyboardSource: KeyboardSource?
+    ) -> (keysym: UInt32, virtualKeyCode: UInt16, needsShift: Bool)? {
+        guard keyStyle == .mac, hasInputCipher,
+              let keyboardSource, !keyboardSource.isSecureInputActive, keyboardSource.isInputMethod,
+              text.count == 1, let character = text.first,
+              let ansi = MacVirtualKeyCode.ansiKey(for: character),
+              let keysym = Keysym.forCharacter(character)
+        else { return nil }
+        return (keysym, ansi.virtualKeyCode, ansi.needsShift)
     }
 
     /// One key event on the wire: encrypted when the session can, as Screen Sharing.app sends it.
