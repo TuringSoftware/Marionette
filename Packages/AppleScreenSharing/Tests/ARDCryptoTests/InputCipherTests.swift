@@ -24,6 +24,9 @@ import Testing
             EncryptedInputEvent.pointerBlock(buttonMask: 1, x: 1914, y: 140, elapsedMicroseconds: 159_218),
             EncryptedInputEvent.pointerBlock(buttonMask: 0, x: 0, y: 0, elapsedMicroseconds: 0),
             EncryptedInputEvent.keyBlock(keysym: 0x63, isDown: true, elapsedMicroseconds: 1_595_257),
+            EncryptedInputEvent.keyBlock(
+                keysym: 0x63, isDown: true, elapsedMicroseconds: 1_595_257, keyboardType: 0x5b, virtualKeyCode: 0x08
+            ),
             EncryptedInputEvent.keyBlock(keysym: 0xffeb, isDown: false, elapsedMicroseconds: .max),
         ]
         for block in blocks {

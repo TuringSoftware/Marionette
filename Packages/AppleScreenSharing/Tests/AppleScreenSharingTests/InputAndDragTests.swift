@@ -50,8 +50,9 @@ private extension RemoteSession {
 /// Keys and pointer events as `EncryptedInputEvent` messages, which is how Screen Sharing.app
 /// sends every one of them, and as plain ones wherever the sealed kind cannot be used.
 @Suite struct ScriptedEncryptedInputTests {
-    /// No flag is set on any of it: the Mac then counts clicks itself, from the elapsed times, and
-    /// maps a key by its keysym, as it does for the plain messages.
+    /// Pointer events carry no flags so the Mac counts clicks from elapsed times; physical key
+    /// events to a Mac carry `keyCodeFlags` (`0x03`) with the ANSI keyboard type and macOS virtual
+    /// key code, as Screen Sharing.app sends them.
     @Test func inputGoesSealedToAMacThatTakesIt() async throws {
         let (session, mac) = try await connect()
         try session.point(10, 20)
@@ -70,11 +71,91 @@ private extension RemoteSession {
             .key(keysym: 0x61, isDown: true), .key(keysym: 0x61, isDown: false),
             .key(keysym: 0xffeb, isDown: true), .key(keysym: 0xffeb, isDown: false),
         ])
-        #expect(sealed.allSatisfy { $0.flags == EncryptedInputEvent.plainFlags })
+        #expect(sealed.prefix(4).allSatisfy { $0.flags == EncryptedInputEvent.plainFlags })
+        #expect(sealed.suffix(4).allSatisfy { $0.flags == EncryptedInputEvent.keyCodeFlags })
+        #expect(sealed.suffix(4).map { EncryptedInputEvent.parse(block: $0.block) } == [
+            .key(keysym: 0x61, isDown: true, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x00),
+            .key(keysym: 0x61, isDown: false, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x00),
+            .key(keysym: 0xffeb, isDown: true, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x37),
+            .key(keysym: 0xffeb, isDown: false, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x37),
+        ])
         // Nothing went plain as well.
         #expect(mac.inputTraffic == sealed.map(\.event))
-        // Where Screen Sharing.app names its keyboard and the key's code, this client names none.
-        for key in sealed.suffix(4) { #expect(key.block.suffix(6) == Data(count: 6)) }
+        await session.disconnect()
+    }
+
+    /// Option shortcuts with printable keys carry both the virtual key code (`keyCodeFlags`) and
+    /// the keysym (for Secure Input fallback), including across key repeats and release.
+    @Test func optionShortcutsWithPrintableKeysCarryTheirVirtualKeyCodes() async throws {
+        let (session, mac) = try await connect()
+        session.input.send(.key(KeyEvent(key: .leftOption, phase: .down)))
+        session.input.send(.key(KeyEvent(
+            key: .digit1, characters: "¡", charactersIgnoringModifiers: "1", modifiers: .leftOption, phase: .down
+        )))
+        session.input.send(.key(KeyEvent(
+            key: .digit1, characters: "¡", charactersIgnoringModifiers: "1", modifiers: .leftOption, phase: .down, isRepeat: true
+        )))
+        session.input.send(.key(KeyEvent(
+            key: .digit1, characters: "¡", charactersIgnoringModifiers: "1", modifiers: .leftOption, phase: .up
+        )))
+        session.input.send(.key(KeyEvent(
+            key: .s, characters: "ß", charactersIgnoringModifiers: "s", modifiers: .leftOption, phase: .down
+        )))
+        session.input.send(.key(KeyEvent(
+            key: .s, characters: "ß", charactersIgnoringModifiers: "s", modifiers: .leftOption, phase: .up
+        )))
+        session.input.send(.key(KeyEvent(key: .leftOption, phase: .up)))
+        await until("the shortcut events") { mac.sealedInput.count >= 7 }
+
+        let sealed = mac.sealedInput
+        #expect(sealed.allSatisfy { $0.flags == EncryptedInputEvent.keyCodeFlags })
+        #expect(sealed.map { EncryptedInputEvent.parse(block: $0.block) } == [
+            .key(keysym: Keysym.metaLeft, isDown: true, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x3A),
+            .key(keysym: 0xA1, isDown: true, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x12),
+            .key(keysym: 0xA1, isDown: true, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x12),
+            .key(keysym: 0xA1, isDown: false, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x12),
+            .key(keysym: 0xDF, isDown: true, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x01),
+            .key(keysym: 0xDF, isDown: false, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x01),
+            .key(keysym: Keysym.metaLeft, isDown: false, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x3A),
+        ])
+        await session.disconnect()
+    }
+
+    /// Inserted text, character-only key events and keys without a Mac virtual key code stay
+    /// keysym-only (`plainFlags` and six trailing zero bytes).
+    @Test func textAndUnmappedKeysStayKeysymOnly() async throws {
+        let (session, mac) = try await connect()
+        session.input.send(.text("é"))
+        session.input.send(.key(KeyEvent(key: .insert, phase: .down)))
+        session.input.send(.key(KeyEvent(key: .insert, phase: .up)))
+        session.input.send(.key(KeyEvent(key: nil, characters: "x", phase: .down)))
+        session.input.send(.key(KeyEvent(key: nil, characters: "x", phase: .up)))
+        await until("the keysym-only events") { mac.sealedInput.count >= 6 }
+
+        let sealed = mac.sealedInput
+        #expect(sealed.allSatisfy { $0.flags == EncryptedInputEvent.plainFlags })
+        #expect(sealed.allSatisfy { $0.block.suffix(6) == Data(count: 6) })
+        #expect(sealed.map(\.event) == [
+            .key(keysym: 0xE9, isDown: true), .key(keysym: 0xE9, isDown: false),
+            .key(keysym: 0xFF63, isDown: true), .key(keysym: 0xFF63, isDown: false),
+            .key(keysym: 0x78, isDown: true), .key(keysym: 0x78, isDown: false),
+        ])
+        await session.disconnect()
+    }
+
+    /// A non-Mac server (`keyStyle == .standard`) never gets macOS virtual key codes even when
+    /// input is encrypted.
+    @Test func nonMacKeyStyleStaysKeysymOnly() async throws {
+        var options = ScriptedMac.Options()
+        options.isWayshare = true
+        options.securityTypes = [36]
+        options.wayshareEncrypts = true
+        let (session, mac) = try await connect(options)
+        session.key(.a, "a", .down)
+        session.key(.a, "a", .up)
+        await until("the keys") { mac.inputTraffic.count >= 2 }
+        #expect(mac.inputTraffic == [.key(keysym: 0x61, isDown: true), .key(keysym: 0x61, isDown: false)])
+        #expect(mac.sealedInput.isEmpty)
         await session.disconnect()
     }
 
@@ -113,7 +194,12 @@ private extension RemoteSession {
         #expect(mac.sealedInput.map(\.event) == [
             .pointer(mask: 1, x: 40, y: 30), .pointer(mask: 0, x: 40, y: 30), .key(keysym: 0x61, isDown: true), .key(keysym: 0x61, isDown: false),
         ])
-        #expect(mac.sealedInput.allSatisfy { $0.flags == EncryptedInputEvent.plainFlags })
+        #expect(mac.sealedInput.prefix(2).allSatisfy { $0.flags == EncryptedInputEvent.plainFlags })
+        #expect(mac.sealedInput.suffix(2).allSatisfy { $0.flags == EncryptedInputEvent.keyCodeFlags })
+        #expect(mac.sealedInput.suffix(2).map { EncryptedInputEvent.parse(block: $0.block) } == [
+            .key(keysym: 0x61, isDown: true, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x00),
+            .key(keysym: 0x61, isDown: false, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x00),
+        ])
         #expect(mac.inputTraffic == mac.sealedInput.map(\.event))
         await session.disconnect()
     }
@@ -173,8 +259,12 @@ private extension RemoteSession {
         // The session has sent the releases; the Mac reads them in its own time.
         await until("the releases") { mac.inputTraffic.count >= 4 }
         let sealed = mac.sealedInput
-        #expect(sealed.suffix(2).contains { $0.event == .key(keysym: 0xffe1, isDown: false) })
-        #expect(sealed.suffix(2).contains { $0.event == .pointer(mask: 0, x: 7, y: 8) })
+        let keyRelease = try #require(sealed.suffix(2).first { $0.event == .key(keysym: 0xffe1, isDown: false) })
+        #expect(keyRelease.flags == EncryptedInputEvent.keyCodeFlags)
+        #expect(EncryptedInputEvent.parse(block: keyRelease.block) == .key(
+            keysym: 0xffe1, isDown: false, keyboardType: MacVirtualKeyCode.ansiKeyboardType, virtualKeyCode: 0x38
+        ))
+        #expect(sealed.suffix(2).contains { $0.event == .pointer(mask: 0, x: 7, y: 8) && $0.flags == EncryptedInputEvent.plainFlags })
         #expect(mac.inputTraffic == sealed.map(\.event))
     }
 }
