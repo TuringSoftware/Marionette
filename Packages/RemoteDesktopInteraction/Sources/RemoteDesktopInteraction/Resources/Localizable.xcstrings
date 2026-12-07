@@ -406,7 +406,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "句号"
+            "value" : "句点"
           }
         }
       }
@@ -641,7 +641,16 @@
         }
       }
     },
-    "↩︎" : {}
+    "↩︎" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↩︎"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

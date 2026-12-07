@@ -121,7 +121,16 @@
         }
       }
     },
-    "the default" : {},
+    "the default" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the default"
+          }
+        }
+      }
+    },
     "The password is incorrect." : {
       "localizations" : {
         "zh-Hans" : {

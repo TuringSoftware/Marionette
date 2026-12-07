@@ -2,7 +2,16 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
-    "%@  %@" : {},
+    "%@  %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@  %@"
+          }
+        }
+      }
+    },
     "%@ declined your request to share the display." : {
       "localizations" : {
         "zh-Hans" : {
@@ -103,8 +112,26 @@
         }
       }
     },
-    "22" : {},
-    "5900" : {},
+    "22" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "22"
+          }
+        }
+      }
+    },
+    "5900" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5900"
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "zh-Hans" : {
@@ -295,7 +322,16 @@
         }
       }
     },
-    "caps" : {},
+    "caps" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "caps"
+          }
+        }
+      }
+    },
     "Caps Lock" : {
       "localizations" : {
         "zh-Hans" : {
@@ -356,7 +392,16 @@
         }
       }
     },
-    "clear" : {},
+    "clear" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "clear"
+          }
+        }
+      }
+    },
     "Clear" : {
       "localizations" : {
         "zh-Hans" : {
@@ -637,7 +682,16 @@
         }
       }
     },
-    "del" : {},
+    "del" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "del"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "zh-Hans" : {
@@ -828,7 +882,16 @@
         }
       }
     },
-    "end" : {},
+    "end" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "end"
+          }
+        }
+      }
+    },
     "End" : {
       "localizations" : {
         "zh-Hans" : {
@@ -849,7 +912,16 @@
         }
       }
     },
-    "enter" : {},
+    "enter" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "enter"
+          }
+        }
+      }
+    },
     "Enter the passphrase for the key “%@”." : {
       "localizations" : {
         "zh-Hans" : {
@@ -860,7 +932,16 @@
         }
       }
     },
-    "esc" : {},
+    "esc" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esc"
+          }
+        }
+      }
+    },
     "Escape" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1141,7 +1222,16 @@
         }
       }
     },
-    "home" : {},
+    "home" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "home"
+          }
+        }
+      }
+    },
     "Home" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1242,7 +1332,16 @@
         }
       }
     },
-    "ins" : {},
+    "ins" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ins"
+          }
+        }
+      }
+    },
     "Insert (Help on a Mac)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1553,7 +1652,16 @@
         }
       }
     },
-    "Mac" : {},
+    "Mac" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac"
+          }
+        }
+      }
+    },
     "Manage SSH Keys" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1604,7 +1712,16 @@
         }
       }
     },
-    "menu" : {},
+    "menu" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "menu"
+          }
+        }
+      }
+    },
     "Menu" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1870,7 +1987,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭"
+            "value" : "未开启"
           }
         }
       }
@@ -2075,7 +2192,16 @@
         }
       }
     },
-    "pause" : {},
+    "pause" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pause"
+          }
+        }
+      }
+    },
     "Pause" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2086,8 +2212,26 @@
         }
       }
     },
-    "pg dn" : {},
-    "pg up" : {},
+    "pg dn" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pg dn"
+          }
+        }
+      }
+    },
+    "pg up" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pg up"
+          }
+        }
+      }
+    },
     "Play Sound" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2168,7 +2312,16 @@
         }
       }
     },
-    "prt sc" : {},
+    "prt sc" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "prt sc"
+          }
+        }
+      }
+    },
     "Quality" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2369,7 +2522,16 @@
         }
       }
     },
-    "scr lk" : {},
+    "scr lk" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "scr lk"
+          }
+        }
+      }
+    },
     "Screen Sharing failed. This password is for a VNC connection and isn’t saved." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2860,7 +3022,16 @@
         }
       }
     },
-    "tab" : {},
+    "tab" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tab"
+          }
+        }
+      }
+    },
     "Tab" : {
       "localizations" : {
         "zh-Hans" : {

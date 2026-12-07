@@ -71,7 +71,16 @@
         }
       }
     },
-    "Marionette" : {},
+    "Marionette" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marionette"
+          }
+        }
+      }
+    },
     "Port %u is in use on this device." : {
       "localizations" : {
         "zh-Hans" : {
