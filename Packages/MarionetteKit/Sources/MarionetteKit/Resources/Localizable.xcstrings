@@ -1,193 +1,1876 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ Copy" : {},
-    "%@ Isn’t Available" : {},
-    "%@ isn’t available. %@" : {},
-    "%@ isn’t available. %@ %@" : {},
-    "%@ Key" : {},
-    "%@ sees a request and can let you view and control what’s on screen." : {},
-    "%lld Items Couldn’t Be Read" : {},
-    "1 Item Couldn’t Be Read" : {},
-    "A %@-bit RSA key can be broken. Use one only for a server that accepts nothing stronger." : {},
-    "About Dragging Files" : {},
-    "About High Performance Mode" : {},
-    "About Local Network Access" : {},
-    "Above" : {},
-    "App Exposé" : {},
-    "Ask to Share the Display" : {},
-    "Automatic" : {},
-    "Automatically" : {},
-    "Backed Up" : {},
-    "Below" : {},
-    "Both devices need to reach each other directly, on the same network or over a VPN." : {},
-    "Both Displays" : {},
-    "Cancelled" : {},
-    "Can’t Reach Computer" : {},
-    "Choose Privacy & Security, then Local Network." : {},
-    "Computer Is Busy" : {},
-    "Computer’s Identity Can’t Be Checked" : {},
-    "Computer’s Identity Not Verified" : {},
-    "Connect Anyway" : {},
-    "Connect in Standard Mode" : {},
-    "Connect Without SSH Tunnel" : {},
-    "Connected" : {},
-    "Connected in %@ Mode" : {},
-    "Connected Without Encryption" : {},
-    "Connecting…" : {},
-    "Connection Lost" : {},
-    "Connection Timed Out" : {},
-    "Connection Wouldn’t Be Encrypted" : {},
-    "Contacting computer…" : {},
-    "Demo Mac" : {},
-    "Disconnected" : {},
-    "Download" : {},
-    "Drop files on a folder or the desktop." : {},
-    "Edit Computer" : {},
-    "Enter a host name or IP address." : {},
-    "Enter Password Again" : {},
-    "External Display Only" : {},
-    "Face ID" : {},
-    "File transfer is not available." : {},
-    "File transfer isn’t available with this computer." : {},
-    "Hidden" : {},
-    "High Performance" : {},
-    "Host Key Not Trusted" : {},
-    "How to Turn On Remote Login" : {},
-    "How to Turn On Screen Sharing" : {},
-    "iCloud Keychain" : {},
-    "Imported Key" : {},
-    "It can’t run through an SSH tunnel." : {},
-    "Launchpad" : {},
-    "Left" : {},
-    "Local Network Access Is Off" : {},
-    "Lock Screen" : {},
-    "Log In as Yourself" : {},
-    "Mac Keyboard" : {},
-    "Make sure your account is allowed to sign in." : {},
-    "Marionette can’t use %@ keys. Use an Ed25519, ECDSA or RSA key." : {},
-    "Marionette needs local network access. You can turn it on in Settings." : {},
-    "Mirror This Device" : {},
-    "Mission Control" : {},
-    "Negotiating…" : {},
-    "New Computer" : {},
-    "No back end is available." : {},
-    "Not Allowed" : {},
-    "Not available through an SSH tunnel." : {},
-    "Not Connected" : {},
-    "Not connected." : {},
-    "Not Copied" : {},
-    "Not Secure" : {},
-    "Not supported for this kind of connection." : {},
-    "Off" : {},
-    "On the Mac, open System Settings and choose General, then Sharing." : {},
-    "Only available in %@ mode." : {},
-    "Only one viewer can use it at a time." : {},
-    "Open Settings" : {},
-    "Open the Settings app on this device." : {},
-    "Opening SSH tunnel…" : {},
-    "Optic ID" : {},
-    "Optional" : {},
-    "Passcode" : {},
-    "Password Security can’t change without unlocking the saved passwords." : {},
-    "Paste" : {},
-    "Paste the password for “%@”." : {},
-    "Preparing displays…" : {},
-    "Received files are saved to Marionette’s folder in the Files app." : {},
-    "Reconnected in Standard Mode" : {},
-    "Reconnecting…" : {},
-    "Require Face ID" : {},
-    "Require Optic ID" : {},
-    "Require Passcode" : {},
-    "Require Touch ID" : {},
-    "Right" : {},
-    "Secure Enclave" : {},
-    "Secure Enclave Key" : {},
-    "Select the info button next to it to choose who may connect." : {},
-    "Show Desktop" : {},
-    "Show the saved passwords of “%@”." : {},
-    "Sign in to “%@” with the key “%@”." : {},
-    "Sign in to “%@”." : {},
-    "Sign-In Failed" : {},
-    "Sign-in was cancelled." : {},
-    "Sign-in was stopped because the identity of “%@” wasn’t trusted." : {},
-    "Signing in…" : {},
-    "Someone at the computer ended screen sharing, or it logged out or shut down." : {},
-    "SSH Key" : {},
-    "SSH Tunnel" : {},
-    "SSH Tunnel Failed" : {},
-    "Standard" : {},
-    "Starting video…" : {},
-    "System Keyboard" : {},
-    "The computer didn’t respond. Check that it’s awake, on the network, and has Screen Sharing turned on.%@" : {},
-    "The computer sent something Marionette didn’t expect." : {},
-    "The computer sent something Marionette didn’t expect. %@" : {},
-    "The computer stopped responding while being contacted." : {},
-    "The computer stopped responding while negotiating." : {},
-    "The computer stopped responding while opening the SSH tunnel." : {},
-    "The computer stopped responding while preparing its displays." : {},
-    "The computer stopped responding while signing in." : {},
-    "The computer stopped responding while starting video." : {},
-    "The computer stopped responding while waiting for permission." : {},
-    "The connection is metered or too slow for it." : {},
-    "The connection to the remote computer closed." : {},
-    "The connection to the remote computer was lost." : {},
-    "The connection was stopped because the identity of “%@” wasn’t trusted." : {},
-    "The item no longer exists on the remote computer." : {},
-    "The key couldn’t be saved in the Keychain (error %d)." : {},
-    "The Mac needs Apple Silicon and a recent version of macOS." : {},
-    "The network connection to the computer was interrupted." : {},
-    "The network is losing too much data for it." : {},
-    "The network was losing too much data for High Performance." : {},
-    "The password is incorrect." : {},
-    "The remote computer doesn’t offer this." : {},
-    "The Remote Computer Ended the Session" : {},
-    "The remote computer’s screen is locked." : {},
-    "The Secure Enclave couldn’t make a key." : {},
-    "The session ended." : {},
-    "The session would not be encrypted." : {},
-    "The SSH server at %@ couldn’t be reached (%@)." : {},
-    "The SSH server at %@ couldn’t be reached." : {},
-    "The SSH server at %@ couldn’t be reached. %@" : {},
-    "The SSH server at %@ didn’t answer." : {},
-    "The SSH server at “%@” didn’t accept the sign-in." : {},
-    "The SSH tunnel couldn’t be set up." : {},
-    "The SSH tunnel couldn’t be set up. %@" : {},
-    "The user name or password is incorrect." : {},
-    "The video never arrived. A firewall, router or VPN between the two computers may be blocking it." : {},
-    "There is already a key named “%@”." : {},
-    "This account isn’t allowed to share the computer’s screen." : {},
-    "This computer is being used remotely." : {},
-    "This connection isn’t encrypted. What you see and type can be read on the network." : {},
-    "This connection wouldn’t be encrypted, so Marionette stopped before anything was sent.%@" : {},
-    "This device doesn’t support it." : {},
-    "This folder no longer exists." : {},
-    "This isn’t an SSH private key. Paste the whole private key file, from “-----BEGIN” to the “-----END” line." : {},
-    "This version of Marionette can’t connect to this kind of computer." : {},
-    "To receive files, start dragging them on the Mac and drop them onto the box that appears on the top of the screen." : {},
-    "To send files, drag them from another app and drop them into a folder, a Finder window or the desktop in the remote session." : {},
-    "Touch ID" : {},
-    "Trackpad" : {},
-    "Try Again" : {},
-    "Turn on Marionette." : {},
-    "Turn on Remote Login." : {},
-    "Turn on Screen Sharing." : {},
-    "typed “%@”, %lld key presses, %lld clicks, %lld secondary clicks, %lld scrolls, %lld touches, %lld passwords" : {},
-    "Unexpected Response" : {},
-    "Unsupported Computer" : {},
-    "Untitled" : {},
-    "Use the computer in your own session." : {},
-    "Use the Mac’s name or address shown there when you add it in Marionette." : {},
-    "Video from the computer stopped arriving and couldn’t be restarted." : {},
-    "Video Stopped" : {},
-    "Waiting for permission…" : {},
-    "When You Paste" : {},
-    "You don’t have permission to do this on the remote computer." : {},
-    "Your account on the remote computer isn’t allowed to do this." : {},
-    "“%@” didn’t accept the sign-in." : {},
-    "“%@” didn’t answer over SSH. Check that Remote Login is turned on." : {},
-    "“%@” didn’t respond. Check that it’s awake, on the network, and has Screen Sharing turned on.%@" : {},
-    "“%@” proved its identity before, but what answered now can’t. It may not be your computer. Your password wasn’t sent." : {}
+    "%@ Copy" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 副本"
+          }
+        }
+      }
+    },
+    "%@ Isn’t Available" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@模式不可用"
+          }
+        }
+      }
+    },
+    "%@ isn’t available. %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@模式不可用。%@"
+          }
+        }
+      }
+    },
+    "%@ isn’t available. %@ %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@模式不可用。%@%@"
+          }
+        }
+      }
+    },
+    "%@ Key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 密钥"
+          }
+        }
+      }
+    },
+    "%@ sees a request and can let you view and control what’s on screen." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 会看到一个请求，并可以允许你查看和控制屏幕上的内容。"
+          }
+        }
+      }
+    },
+    "%lld Items Couldn’t Be Read" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个项目无法读取"
+          }
+        }
+      }
+    },
+    "1 Item Couldn’t Be Read" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个项目无法读取"
+          }
+        }
+      }
+    },
+    "A %@-bit RSA key can be broken. Use one only for a server that accepts nothing stronger." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 位 RSA 密钥可能被破解。请仅在服务器不接受更强的密钥时使用。"
+          }
+        }
+      }
+    },
+    "About Dragging Files" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于拖移文件"
+          }
+        }
+      }
+    },
+    "About High Performance Mode" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于高性能模式"
+          }
+        }
+      }
+    },
+    "About Local Network Access" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于本地网络访问"
+          }
+        }
+      }
+    },
+    "Above" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上方"
+          }
+        }
+      }
+    },
+    "App Exposé" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Exposé"
+          }
+        }
+      }
+    },
+    "Ask to Share the Display" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请求共享显示器"
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动"
+          }
+        }
+      }
+    },
+    "Automatically" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动"
+          }
+        }
+      }
+    },
+    "Backed Up" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已备份"
+          }
+        }
+      }
+    },
+    "Below" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下方"
+          }
+        }
+      }
+    },
+    "Both devices need to reach each other directly, on the same network or over a VPN." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两台设备需要能直接互相访问，例如在同一网络中或通过 VPN 连接。"
+          }
+        }
+      }
+    },
+    "Both Displays" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两个显示器"
+          }
+        }
+      }
+    },
+    "Cancelled" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消"
+          }
+        }
+      }
+    },
+    "Can’t Reach Computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接电脑"
+          }
+        }
+      }
+    },
+    "Choose Privacy & Security, then Local Network." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选取“隐私与安全性”，然后选取“本地网络”。"
+          }
+        }
+      }
+    },
+    "Computer Is Busy" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑正忙"
+          }
+        }
+      }
+    },
+    "Computer’s Identity Can’t Be Checked" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法检查电脑的身份"
+          }
+        }
+      }
+    },
+    "Computer’s Identity Not Verified" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑的身份未经验证"
+          }
+        }
+      }
+    },
+    "Connect Anyway" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍然连接"
+          }
+        }
+      }
+    },
+    "Connect in Standard Mode" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以标准模式连接"
+          }
+        }
+      }
+    },
+    "Connect Without SSH Tunnel" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不使用 SSH 隧道连接"
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接"
+          }
+        }
+      }
+    },
+    "Connected in %@ Mode" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已以%@模式连接"
+          }
+        }
+      }
+    },
+    "Connected Without Encryption" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已连接（未加密）"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接…"
+          }
+        }
+      }
+    },
+    "Connection Lost" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接已丢失"
+          }
+        }
+      }
+    },
+    "Connection Timed Out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接超时"
+          }
+        }
+      }
+    },
+    "Connection Wouldn’t Be Encrypted" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接不会加密"
+          }
+        }
+      }
+    },
+    "Contacting computer…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在联系电脑…"
+          }
+        }
+      }
+    },
+    "Demo Mac" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "演示 Mac"
+          }
+        }
+      }
+    },
+    "Disconnected" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已断开连接"
+          }
+        }
+      }
+    },
+    "Download" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载"
+          }
+        }
+      }
+    },
+    "Drop files on a folder or the desktop." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将文件放到文件夹或桌面上。"
+          }
+        }
+      }
+    },
+    "Edit Computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑电脑"
+          }
+        }
+      }
+    },
+    "Enter a host name or IP address." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入主机名或 IP 地址。"
+          }
+        }
+      }
+    },
+    "Enter Password Again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再次输入密码"
+          }
+        }
+      }
+    },
+    "External Display Only" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅外接显示器"
+          }
+        }
+      }
+    },
+    "Face ID" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "面容 ID"
+          }
+        }
+      }
+    },
+    "File transfer is not available." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件传输不可用。"
+          }
+        }
+      }
+    },
+    "File transfer isn’t available with this computer." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台电脑不支持文件传输。"
+          }
+        }
+      }
+    },
+    "Hidden" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏"
+          }
+        }
+      }
+    },
+    "High Performance" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高性能"
+          }
+        }
+      }
+    },
+    "Host Key Not Trusted" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主机密钥未受信任"
+          }
+        }
+      }
+    },
+    "How to Turn On Remote Login" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如何打开远程登录"
+          }
+        }
+      }
+    },
+    "How to Turn On Screen Sharing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如何打开屏幕共享"
+          }
+        }
+      }
+    },
+    "iCloud Keychain" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 钥匙串"
+          }
+        }
+      }
+    },
+    "Imported Key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入的密钥"
+          }
+        }
+      }
+    },
+    "It can’t run through an SSH tunnel." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它无法通过 SSH 隧道运行。"
+          }
+        }
+      }
+    },
+    "Launchpad" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启动台"
+          }
+        }
+      }
+    },
+    "Left" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左侧"
+          }
+        }
+      }
+    },
+    "Local Network Access Is Off" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地网络访问已关闭"
+          }
+        }
+      }
+    },
+    "Lock Screen" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁定屏幕"
+          }
+        }
+      }
+    },
+    "Log In as Yourself" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以你自己的身份登录"
+          }
+        }
+      }
+    },
+    "Mac Keyboard" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 键盘"
+          }
+        }
+      }
+    },
+    "Make sure your account is allowed to sign in." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请确认你的账户有登录权限。"
+          }
+        }
+      }
+    },
+    "Marionette can’t use %@ keys. Use an Ed25519, ECDSA or RSA key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marionette 无法使用 %@ 密钥。请使用 Ed25519、ECDSA 或 RSA 密钥。"
+          }
+        }
+      }
+    },
+    "Marionette needs local network access. You can turn it on in Settings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marionette 需要本地网络访问权限。你可以在“设置”中打开。"
+          }
+        }
+      }
+    },
+    "Mirror This Device" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "镜像此设备"
+          }
+        }
+      }
+    },
+    "Mission Control" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "调度中心"
+          }
+        }
+      }
+    },
+    "Negotiating…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在协商…"
+          }
+        }
+      }
+    },
+    "New Computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建电脑"
+          }
+        }
+      }
+    },
+    "No back end is available." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有可用的后端。"
+          }
+        }
+      }
+    },
+    "Not Allowed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不允许"
+          }
+        }
+      }
+    },
+    "Not available through an SSH tunnel." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 SSH 隧道连接时不可用。"
+          }
+        }
+      }
+    },
+    "Not Connected" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未连接"
+          }
+        }
+      }
+    },
+    "Not connected." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未连接。"
+          }
+        }
+      }
+    },
+    "Not Copied" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未拷贝"
+          }
+        }
+      }
+    },
+    "Not Secure" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不安全"
+          }
+        }
+      }
+    },
+    "Not supported for this kind of connection." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此类连接不支持此操作。"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        }
+      }
+    },
+    "On the Mac, open System Settings and choose General, then Sharing." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Mac 上打开“系统设置”，选取“通用”，然后选取“共享”。"
+          }
+        }
+      }
+    },
+    "Only available in %@ mode." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅在%@模式下可用。"
+          }
+        }
+      }
+    },
+    "Only one viewer can use it at a time." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一时间只能有一个查看者使用它。"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开设置"
+          }
+        }
+      }
+    },
+    "Open the Settings app on this device." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在此设备上打开“设置”App。"
+          }
+        }
+      }
+    },
+    "Opening SSH tunnel…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在打开 SSH 隧道…"
+          }
+        }
+      }
+    },
+    "Optic ID" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视控 ID"
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可选"
+          }
+        }
+      }
+    },
+    "Passcode" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备密码"
+          }
+        }
+      }
+    },
+    "Password Security can’t change without unlocking the saved passwords." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "必须先解锁已存储的密码，才能更改密码安全设置。"
+          }
+        }
+      }
+    },
+    "Paste" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴"
+          }
+        }
+      }
+    },
+    "Paste the password for “%@”." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴“%@”的密码。"
+          }
+        }
+      }
+    },
+    "Preparing displays…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备显示器…"
+          }
+        }
+      }
+    },
+    "Received files are saved to Marionette’s folder in the Files app." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到的文件会存储到“文件”App 中的 Marionette 文件夹。"
+          }
+        }
+      }
+    },
+    "Reconnected in Standard Mode" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已以标准模式重新连接"
+          }
+        }
+      }
+    },
+    "Reconnecting…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重新连接…"
+          }
+        }
+      }
+    },
+    "Require Face ID" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要面容 ID"
+          }
+        }
+      }
+    },
+    "Require Optic ID" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要视控 ID"
+          }
+        }
+      }
+    },
+    "Require Passcode" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要设备密码"
+          }
+        }
+      }
+    },
+    "Require Touch ID" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要触控 ID"
+          }
+        }
+      }
+    },
+    "Right" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右侧"
+          }
+        }
+      }
+    },
+    "Secure Enclave" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全隔区"
+          }
+        }
+      }
+    },
+    "Secure Enclave Key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全隔区密钥"
+          }
+        }
+      }
+    },
+    "Select the info button next to it to choose who may connect." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点按它旁边的信息按钮，选取允许连接的用户。"
+          }
+        }
+      }
+    },
+    "Show Desktop" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示桌面"
+          }
+        }
+      }
+    },
+    "Show the saved passwords of “%@”." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示“%@”已存储的密码。"
+          }
+        }
+      }
+    },
+    "Sign in to “%@” with the key “%@”." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用密钥“%2$@”登录“%1$@”。"
+          }
+        }
+      }
+    },
+    "Sign in to “%@”." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录“%@”。"
+          }
+        }
+      }
+    },
+    "Sign-In Failed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录失败"
+          }
+        }
+      }
+    },
+    "Sign-in was cancelled." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录已取消。"
+          }
+        }
+      }
+    },
+    "Sign-in was stopped because the identity of “%@” wasn’t trusted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于“%@”的身份未受信任，登录已停止。"
+          }
+        }
+      }
+    },
+    "Signing in…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在登录…"
+          }
+        }
+      }
+    },
+    "Someone at the computer ended screen sharing, or it logged out or shut down." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑前的用户结束了屏幕共享，或电脑已退出登录或关机。"
+          }
+        }
+      }
+    },
+    "SSH Key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 密钥"
+          }
+        }
+      }
+    },
+    "SSH Tunnel" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 隧道"
+          }
+        }
+      }
+    },
+    "SSH Tunnel Failed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 隧道失败"
+          }
+        }
+      }
+    },
+    "Standard" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标准"
+          }
+        }
+      }
+    },
+    "Starting video…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在启动视频…"
+          }
+        }
+      }
+    },
+    "System Keyboard" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统键盘"
+          }
+        }
+      }
+    },
+    "The computer didn’t respond. Check that it’s awake, on the network, and has Screen Sharing turned on.%@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑没有响应。请检查它是否已唤醒、已连接网络，并且已打开屏幕共享。%@"
+          }
+        }
+      }
+    },
+    "The computer sent something Marionette didn’t expect." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑发送了 Marionette 未预料到的内容。"
+          }
+        }
+      }
+    },
+    "The computer sent something Marionette didn’t expect. %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑发送了 Marionette 未预料到的内容。%@"
+          }
+        }
+      }
+    },
+    "The computer stopped responding while being contacted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "联系电脑时，电脑停止了响应。"
+          }
+        }
+      }
+    },
+    "The computer stopped responding while negotiating." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑在协商过程中停止了响应。"
+          }
+        }
+      }
+    },
+    "The computer stopped responding while opening the SSH tunnel." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑在打开 SSH 隧道时停止了响应。"
+          }
+        }
+      }
+    },
+    "The computer stopped responding while preparing its displays." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑在准备显示器时停止了响应。"
+          }
+        }
+      }
+    },
+    "The computer stopped responding while signing in." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑在登录过程中停止了响应。"
+          }
+        }
+      }
+    },
+    "The computer stopped responding while starting video." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑在启动视频时停止了响应。"
+          }
+        }
+      }
+    },
+    "The computer stopped responding while waiting for permission." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑在等待许可时停止了响应。"
+          }
+        }
+      }
+    },
+    "The connection is metered or too slow for it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此连接按流量计费，或速度太慢。"
+          }
+        }
+      }
+    },
+    "The connection to the remote computer closed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与远程电脑的连接已关闭。"
+          }
+        }
+      }
+    },
+    "The connection to the remote computer was lost." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与远程电脑的连接已丢失。"
+          }
+        }
+      }
+    },
+    "The connection was stopped because the identity of “%@” wasn’t trusted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于“%@”的身份未受信任，连接已停止。"
+          }
+        }
+      }
+    },
+    "The item no longer exists on the remote computer." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该项目在远程电脑上已不存在。"
+          }
+        }
+      }
+    },
+    "The key couldn’t be saved in the Keychain (error %d)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法将密钥存储到钥匙串中（错误 %d）。"
+          }
+        }
+      }
+    },
+    "The Mac needs Apple Silicon and a recent version of macOS." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 需要搭载 Apple 芯片，并运行较新版本的 macOS。"
+          }
+        }
+      }
+    },
+    "The network connection to the computer was interrupted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与电脑的网络连接已中断。"
+          }
+        }
+      }
+    },
+    "The network is losing too much data for it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络丢包太严重。"
+          }
+        }
+      }
+    },
+    "The network was losing too much data for High Performance." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络丢包太严重，无法使用高性能模式。"
+          }
+        }
+      }
+    },
+    "The password is incorrect." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码不正确。"
+          }
+        }
+      }
+    },
+    "The remote computer doesn’t offer this." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程电脑不提供此功能。"
+          }
+        }
+      }
+    },
+    "The Remote Computer Ended the Session" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程电脑结束了会话"
+          }
+        }
+      }
+    },
+    "The remote computer’s screen is locked." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程电脑的屏幕已锁定。"
+          }
+        }
+      }
+    },
+    "The Secure Enclave couldn’t make a key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全隔区无法生成密钥。"
+          }
+        }
+      }
+    },
+    "The session ended." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话已结束。"
+          }
+        }
+      }
+    },
+    "The session would not be encrypted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此会话不会加密。"
+          }
+        }
+      }
+    },
+    "The SSH server at %@ couldn’t be reached (%@)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接位于 %@ 的 SSH 服务器（%@）。"
+          }
+        }
+      }
+    },
+    "The SSH server at %@ couldn’t be reached." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接位于 %@ 的 SSH 服务器。"
+          }
+        }
+      }
+    },
+    "The SSH server at %@ couldn’t be reached. %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接位于 %@ 的 SSH 服务器。%@"
+          }
+        }
+      }
+    },
+    "The SSH server at %@ didn’t answer." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %@ 的 SSH 服务器没有应答。"
+          }
+        }
+      }
+    },
+    "The SSH server at “%@” didn’t accept the sign-in." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于“%@”的 SSH 服务器没有接受登录。"
+          }
+        }
+      }
+    },
+    "The SSH tunnel couldn’t be set up." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法建立 SSH 隧道。"
+          }
+        }
+      }
+    },
+    "The SSH tunnel couldn’t be set up. %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法建立 SSH 隧道。%@"
+          }
+        }
+      }
+    },
+    "The user name or password is incorrect." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户名或密码不正确。"
+          }
+        }
+      }
+    },
+    "The video never arrived. A firewall, router or VPN between the two computers may be blocking it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始终没有收到视频。两台电脑之间的防火墙、路由器或 VPN 可能拦截了视频。"
+          }
+        }
+      }
+    },
+    "There is already a key named “%@”." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已经有一个名为“%@”的密钥。"
+          }
+        }
+      }
+    },
+    "This account isn’t allowed to share the computer’s screen." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此账户不允许共享这台电脑的屏幕。"
+          }
+        }
+      }
+    },
+    "This computer is being used remotely." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台电脑正在被远程使用。"
+          }
+        }
+      }
+    },
+    "This connection isn’t encrypted. What you see and type can be read on the network." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此连接未加密。你看到和输入的内容可能在网络上被读取。"
+          }
+        }
+      }
+    },
+    "This connection wouldn’t be encrypted, so Marionette stopped before anything was sent.%@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此连接不会加密，因此 Marionette 在发送任何内容之前就停止了。%@"
+          }
+        }
+      }
+    },
+    "This device doesn’t support it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备不支持。"
+          }
+        }
+      }
+    },
+    "This folder no longer exists." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件夹已不存在。"
+          }
+        }
+      }
+    },
+    "This isn’t an SSH private key. Paste the whole private key file, from “-----BEGIN” to the “-----END” line." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是 SSH 私钥。请粘贴完整的私钥文件，从“-----BEGIN”一直到“-----END”那一行。"
+          }
+        }
+      }
+    },
+    "This version of Marionette can’t connect to this kind of computer." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本的 Marionette 无法连接这类电脑。"
+          }
+        }
+      }
+    },
+    "To receive files, start dragging them on the Mac and drop them onto the box that appears on the top of the screen." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要接收文件，请在 Mac 上开始拖移文件，然后将它们放到屏幕顶部出现的框中。"
+          }
+        }
+      }
+    },
+    "To send files, drag them from another app and drop them into a folder, a Finder window or the desktop in the remote session." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要发送文件，请从其他 App 中拖移文件，然后将它们放到远程会话中的文件夹、访达窗口或桌面上。"
+          }
+        }
+      }
+    },
+    "Touch ID" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "触控 ID"
+          }
+        }
+      }
+    },
+    "Trackpad" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "触控板"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
+          }
+        }
+      }
+    },
+    "Turn on Marionette." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“Marionette”。"
+          }
+        }
+      }
+    },
+    "Turn on Remote Login." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“远程登录”。"
+          }
+        }
+      }
+    },
+    "Turn on Screen Sharing." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“屏幕共享”。"
+          }
+        }
+      }
+    },
+    "typed “%@”, %lld key presses, %lld clicks, %lld secondary clicks, %lld scrolls, %lld touches, %lld passwords" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入了“%@”，按键 %lld 次，点按 %lld 次，辅助点按 %lld 次，滚动 %lld 次，触摸 %lld 次，密码 %lld 个"
+          }
+        }
+      }
+    },
+    "Unexpected Response" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "意外的响应"
+          }
+        }
+      }
+    },
+    "Unsupported Computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持的电脑"
+          }
+        }
+      }
+    },
+    "Untitled" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名"
+          }
+        }
+      }
+    },
+    "Use the computer in your own session." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你自己的会话中使用这台电脑。"
+          }
+        }
+      }
+    },
+    "Use the Mac’s name or address shown there when you add it in Marionette." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Marionette 中添加这台 Mac 时，请使用那里显示的 Mac 名称或地址。"
+          }
+        }
+      }
+    },
+    "Video from the computer stopped arriving and couldn’t be restarted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自电脑的视频已中断，且无法重新启动。"
+          }
+        }
+      }
+    },
+    "Video Stopped" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频已停止"
+          }
+        }
+      }
+    },
+    "Waiting for permission…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待许可…"
+          }
+        }
+      }
+    },
+    "When You Paste" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴时"
+          }
+        }
+      }
+    },
+    "You don’t have permission to do this on the remote computer." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你没有在远程电脑上执行此操作的权限。"
+          }
+        }
+      }
+    },
+    "Your account on the remote computer isn’t allowed to do this." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在远程电脑上的账户不允许执行此操作。"
+          }
+        }
+      }
+    },
+    "“%@” didn’t accept the sign-in." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”没有接受登录。"
+          }
+        }
+      }
+    },
+    "“%@” didn’t answer over SSH. Check that Remote Login is turned on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”没有通过 SSH 应答。请检查是否已打开远程登录。"
+          }
+        }
+      }
+    },
+    "“%@” didn’t respond. Check that it’s awake, on the network, and has Screen Sharing turned on.%@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”没有响应。请检查它是否已唤醒、已连接网络，并且已打开屏幕共享。%@"
+          }
+        }
+      }
+    },
+    "“%@” proved its identity before, but what answered now can’t. It may not be your computer. Your password wasn’t sent." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”以前证明过自己的身份，但这次应答的一方无法证明。它可能不是你的电脑。你的密码未被发送。"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

@@ -1,19 +1,136 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Built-in Display" : {},
-    "Clipboard sharing is switched off for this computer." : {},
-    "Demo" : {},
-    "External Display" : {},
-    "Screen 0" : {},
-    "Simulated" : {},
-    "simulated transport carries no data" : {},
-    "The server offers no login that proves its identity." : {},
-    "The server offers no mode usable on this connection." : {},
-    "The server would not encrypt the session." : {},
-    "The user name or password is incorrect." : {},
-    "Virtual Display" : {},
-    "Virtual Display #%lld" : {}
+    "Built-in Display" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内建显示器"
+          }
+        }
+      }
+    },
+    "Clipboard sharing is switched off for this computer." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台电脑的剪贴板共享已关闭。"
+          }
+        }
+      }
+    },
+    "Demo" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "演示"
+          }
+        }
+      }
+    },
+    "External Display" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外接显示器"
+          }
+        }
+      }
+    },
+    "Screen 0" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕 0"
+          }
+        }
+      }
+    },
+    "Simulated" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模拟"
+          }
+        }
+      }
+    },
+    "simulated transport carries no data" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模拟传输不承载数据"
+          }
+        }
+      }
+    },
+    "The server offers no login that proves its identity." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器不提供可证明其身份的登录方式。"
+          }
+        }
+      }
+    },
+    "The server offers no mode usable on this connection." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器不提供可在此连接上使用的模式。"
+          }
+        }
+      }
+    },
+    "The server would not encrypt the session." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器不会加密此会话。"
+          }
+        }
+      }
+    },
+    "The user name or password is incorrect." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户名或密码不正确。"
+          }
+        }
+      }
+    },
+    "Virtual Display" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虚拟显示器"
+          }
+        }
+      }
+    },
+    "Virtual Display #%lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "虚拟显示器 #%lld"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }
