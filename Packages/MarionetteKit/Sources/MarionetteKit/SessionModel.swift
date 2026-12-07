@@ -1185,16 +1185,18 @@ public final class SessionModel: Identifiable {
         savePreferences()
     }
 
-    /// The stage view's geometry, in its own coordinate space.
+    /// The stage view's geometry, in its own coordinate space, and the screen's own safe area: the
+    /// camera housing and the home indicator, without the bars.
     public func stageLayoutChanged(size: CGSize, safeArea: ViewInsets, deviceScale: Double) {
         var viewport = uiState.viewport
         stageSafeArea = safeArea
         viewport.viewSize = ViewSize(width: size.width, height: size.height)
-        // The picture has the whole screen, under the camera and to every edge, in full screen or
-        // not: out of full screen the bars and the home indicator are laid over it (glass, as bars
-        // over content are), so that entering or leaving full screen changes neither the picture
-        // nor the size the remote display is asked to be.
-        viewport.safeAreaInsets = .zero
+        // The picture runs to every edge, in full screen or not: out of full screen the bars and
+        // the home indicator are laid over it (glass, as bars over content are), so that entering
+        // or leaving full screen changes neither the picture nor the size the remote display is
+        // asked to be. Only the side insets are kept: on an iPhone held sideways they make room
+        // for the camera housing, which nothing hides, and full screen does not change them.
+        viewport.safeAreaInsets = ViewInsets(left: safeArea.left, right: safeArea.right)
         viewport.deviceScale = deviceScale
         if viewport != uiState.viewport {
             uiState.viewport = viewport

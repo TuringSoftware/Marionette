@@ -255,6 +255,21 @@ import Testing
         #expect(model.selectedDisplay?.scale == 2)
         model.disconnect()
     }
+
+    @Test func aPhoneOnItsSideKeepsTheDisplayClearOfTheCameraHousing() async throws {
+        var fixture = try Fixture()
+        fixture.computer.display = .fitToDevice
+        let model = fixture.makeModel()
+        model.stageLayoutChanged(size: CGSize(width: 874, height: 402), safeArea: ViewInsets(left: 62, bottom: 21, right: 62), deviceScale: 3)
+        model.start()
+        try await waitUntil { model.phase == .connected }
+        #expect(model.selectedDisplay?.pixelSize == PixelSize(width: 2252, height: 1208), "shaped like the screen between the insets")
+        let frame = model.uiState.viewport.contentFrame
+        #expect(frame.x >= 62)
+        #expect(frame.x + frame.width <= 874 - 62)
+        #expect(abs(frame.height - 402) < 1, "fitted, it fills the height")
+        model.disconnect()
+    }
 }
 
 /// Touch mode on a remote machine that takes touches: fingers go to it as they are, and nothing
