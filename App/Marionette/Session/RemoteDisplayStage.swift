@@ -6,23 +6,24 @@ import RemoteDesktopInteraction
 import SwiftUI
 import MarionetteKit
 
+/// What the session model is told about the stage: its size, the screen's safe area and its scale.
+private struct StageMetrics: Equatable {
+    var size: CGSize
+    var insets: ViewInsets
+    var scale: CGFloat
+}
+
 /// The remote display: the Metal surface, the view that captures input over it, and status.
 ///
-/// The display is content, so it runs edge to edge under the bars. The safe area is not used for
-/// layout here; it is handed to the viewport model, which letterboxes a fitted desktop inside it so
-/// that the remote menu bar and Dock never sit under a bar.
+/// The display is content, so it runs edge to edge under the bars. The screen's own safe area is
+/// handed to the viewport model, which keeps a fitted desktop clear of the camera housing.
 struct RemoteDisplayStage: View {
     let session: SessionModel
+    let screenInsets: EdgeInsets
     @Environment(\.displayScale) private var displayScale
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.launchOptions) private var launchOptions
     @Environment(\.foldContext) private var fold
-
-    private struct Metrics: Equatable {
-        var size: CGSize
-        var insets: ViewInsets
-        var scale: CGFloat
-    }
 
     /// Folded like a laptop the stage has the pane above the fold and nothing under it: below are
     /// the fold and the other pane, where a system keyboard comes up with its edge against this
@@ -41,12 +42,12 @@ struct RemoteDisplayStage: View {
     var body: some View {
         GeometryReader { proxy in
             let insets = stageInsets(proxy)
-            let metrics = Metrics(
+            let metrics = StageMetrics(
                 size: CGSize(
                     width: proxy.size.width + insets.leading + insets.trailing,
                     height: proxy.size.height + insets.top + insets.bottom
                 ),
-                insets: ViewInsets(insets, layoutDirection: layoutDirection),
+                insets: ViewInsets(screenInsets, layoutDirection: layoutDirection),
                 scale: displayScale
             )
             ZStack {
@@ -226,6 +227,7 @@ private struct ExternalOnlyTrackpad: View {
 /// needs the shape to ask for, and High Performance whether to ask for HDR.
 struct StagePaneProbe: ViewModifier {
     let session: SessionModel
+    let screenInsets: EdgeInsets
     @Environment(\.displayScale) private var displayScale
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.launchOptions) private var launchOptions
@@ -235,13 +237,17 @@ struct StagePaneProbe: ViewModifier {
             ScreenHDRReader { session.windowScreenChanged(showsHDR: $0 || launchOptions.isHDRScreenOverride, screen: $1) }
             GeometryReader { proxy in
                 let insets = proxy.safeAreaInsets
-                let size = CGSize(
-                    width: proxy.size.width + insets.leading + insets.trailing,
-                    height: proxy.size.height + insets.top + insets.bottom
+                let metrics = StageMetrics(
+                    size: CGSize(
+                        width: proxy.size.width + insets.leading + insets.trailing,
+                        height: proxy.size.height + insets.top + insets.bottom
+                    ),
+                    insets: ViewInsets(screenInsets, layoutDirection: layoutDirection),
+                    scale: displayScale
                 )
                 Color.clear
-                    .onChange(of: size, initial: true) { _, new in
-                        session.stageLayoutChanged(size: new, safeArea: ViewInsets(insets, layoutDirection: layoutDirection), deviceScale: displayScale)
+                    .onChange(of: metrics, initial: true) { _, new in
+                        session.stageLayoutChanged(size: new.size, safeArea: new.insets, deviceScale: new.scale)
                     }
             }
             .ignoresSafeArea(.keyboard)

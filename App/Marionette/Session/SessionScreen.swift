@@ -17,6 +17,8 @@ struct SessionScreen: View {
     @Environment(\.launchOptions) private var launchOptions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var haptics = GestureHaptics()
+    /// The screen's own safe area (camera housing, home indicator), measured outside the bars.
+    @State private var screenInsets = EdgeInsets()
 
     private var showsRemoteDisplay: Bool { session.phase.showsRemoteDisplay }
 
@@ -58,6 +60,9 @@ struct SessionScreen: View {
         .defersSystemGestures(on: ownsTheScreen ? .all : [])
         .background {
             WindowModeProbe(override: launchOptions.isWindowedOverride) { session.setWindowed($0) }
+            GeometryReader { proxy in
+                Color.clear.onChange(of: proxy.safeAreaInsets, initial: true) { _, new in screenInsets = new }
+            }
         }
 
         .sheet(item: pendingPrompt) { pending in
@@ -112,12 +117,12 @@ struct SessionScreen: View {
         switch session.phase {
         case .connecting(let step):
             ConnectingView(session: session, step: step)
-                .modifier(StagePaneProbe(session: session))
+                .modifier(StagePaneProbe(session: session, screenInsets: screenInsets))
         case .failed(let failure):
             FailureView(session: session, failure: failure)
         case .connected, .reconnecting, .ended:
             SessionArrangement(foldOverride: launchOptions.foldOverride, onPoseChange: { session.setDeckDocked($0 == .docked) }) {
-                RemoteDisplayStage(session: session)
+                RemoteDisplayStage(session: session, screenInsets: screenInsets)
             } deck: {
                 InputDeck(session: session)
             }
