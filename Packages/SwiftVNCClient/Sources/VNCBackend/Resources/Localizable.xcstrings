@@ -1,18 +1,126 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Clipboard sharing is switched off for this computer." : {},
-    "Plain VNC cannot prove that this is the computer it says it is." : {},
-    "Plain VNC does not encrypt the session." : {},
-    "Port %u is in use on this device." : {},
-    "Screen" : {},
-    "The connection couldn’t be set up." : {},
-    "The connection did not survive the app being in the background." : {},
-    "The password was not accepted." : {},
-    "The server closed the connection." : {},
-    "The server takes no more attempts for now." : {},
-    "VNC through a tunnel" : {},
-    "VNC, not encrypted" : {}
+    "Clipboard sharing is switched off for this computer." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台电脑的剪贴板共享已关闭。"
+          }
+        }
+      }
+    },
+    "Plain VNC cannot prove that this is the computer it says it is." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "普通 VNC 无法证明这台电脑就是它所声称的那台电脑。"
+          }
+        }
+      }
+    },
+    "Plain VNC does not encrypt the session." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "普通 VNC 不会加密会话。"
+          }
+        }
+      }
+    },
+    "Port %u is in use on this device." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备上的端口 %u 已被占用。"
+          }
+        }
+      }
+    },
+    "Screen" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕"
+          }
+        }
+      }
+    },
+    "The connection couldn’t be set up." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法建立连接。"
+          }
+        }
+      }
+    },
+    "The connection did not survive the app being in the background." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 进入后台后，连接已断开。"
+          }
+        }
+      }
+    },
+    "The password was not accepted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码未被接受。"
+          }
+        }
+      }
+    },
+    "The server closed the connection." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器关闭了连接。"
+          }
+        }
+      }
+    },
+    "The server takes no more attempts for now." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器暂时不接受再次尝试。"
+          }
+        }
+      }
+    },
+    "VNC through a tunnel" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "经隧道的 VNC"
+          }
+        }
+      }
+    },
+    "VNC, not encrypted" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VNC，未加密"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

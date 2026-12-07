@@ -22,6 +22,12 @@
             "state": "new",
             "value": "Marionette uses the local network to find computers near you and to connect to them."
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marionette 使用本地网络来查找你附近的电脑并与之连接。"
+          }
         }
       }
     }
