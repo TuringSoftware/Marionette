@@ -1,27 +1,216 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "An SSH tunnel carries streams only." : {},
-    "An unexpected error occurred." : {},
-    "Could not reach %@: %@" : {},
-    "invalid port %u" : {},
-    "libssh2 error %d" : {},
-    "name lookup failed (%d)" : {},
-    "name lookup failed: %@" : {},
-    "no usable address for %@" : {},
-    "SSH key" : {},
-    "SSH key login failed: %@" : {},
-    "SSH password login failed: %@" : {},
-    "The connection was closed." : {},
-    "the default" : {},
-    "The password is incorrect." : {},
-    "The SSH handshake with %@ failed: %@" : {},
-    "The SSH server closed the connection: %@" : {},
-    "the SSH server could not connect to %@:%u (%@)" : {},
-    "The SSH server did not accept the login." : {},
-    "The SSH server didn’t answer in time." : {},
-    "The SSH server presented no host key." : {},
-    "The SSH server refused the file request." : {}
+    "An SSH tunnel carries streams only." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 隧道只能承载数据流。"
+          }
+        }
+      }
+    },
+    "An unexpected error occurred." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发生了意外错误。"
+          }
+        }
+      }
+    },
+    "Could not reach %@: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 %@：%@"
+          }
+        }
+      }
+    },
+    "invalid port %u" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无效的端口 %u"
+          }
+        }
+      }
+    },
+    "libssh2 error %d" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "libssh2 错误 %d"
+          }
+        }
+      }
+    },
+    "name lookup failed (%d)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称解析失败（%d）"
+          }
+        }
+      }
+    },
+    "name lookup failed: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称解析失败：%@"
+          }
+        }
+      }
+    },
+    "no usable address for %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有可用的地址"
+          }
+        }
+      }
+    },
+    "SSH key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 密钥"
+          }
+        }
+      }
+    },
+    "SSH key login failed: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 密钥登录失败：%@"
+          }
+        }
+      }
+    },
+    "SSH password login failed: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 密码登录失败：%@"
+          }
+        }
+      }
+    },
+    "The connection was closed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接已关闭。"
+          }
+        }
+      }
+    },
+    "the default" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the default"
+          }
+        }
+      }
+    },
+    "The password is incorrect." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码不正确。"
+          }
+        }
+      }
+    },
+    "The SSH handshake with %@ failed: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与 %@ 的 SSH 握手失败：%@"
+          }
+        }
+      }
+    },
+    "The SSH server closed the connection: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 服务器关闭了连接：%@"
+          }
+        }
+      }
+    },
+    "the SSH server could not connect to %@:%u (%@)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 服务器无法连接到 %@:%u（%@）"
+          }
+        }
+      }
+    },
+    "The SSH server did not accept the login." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 服务器没有接受登录。"
+          }
+        }
+      }
+    },
+    "The SSH server didn’t answer in time." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 服务器没有及时应答。"
+          }
+        }
+      }
+    },
+    "The SSH server presented no host key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 服务器没有提供主机密钥。"
+          }
+        }
+      }
+    },
+    "The SSH server refused the file request." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SSH 服务器拒绝了文件请求。"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

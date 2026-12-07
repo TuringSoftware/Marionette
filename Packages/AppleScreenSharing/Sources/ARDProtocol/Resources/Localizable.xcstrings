@@ -1,7 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "The clipboard is too large to send to the Mac." : {}
+    "The clipboard is too large to send to the Mac." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剪贴板内容太大，无法发送到 Mac。"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }
