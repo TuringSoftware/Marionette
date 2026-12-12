@@ -27,6 +27,19 @@ extension XCUIApplication {
 
     var remoteDisplay: XCUIElement { element("remote-display") }
 
+    /// The Mac can fit at the same zoom in both orientations. Check the app window itself.
+    func turnToLandscape() -> Bool {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let window = windows.firstMatch
+        let deadline = Date().addingTimeInterval(20)
+        repeat {
+            let size = window.frame.size
+            if size.width > size.height { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return false
+    }
+
     /// Answers iOS's "Allow Paste?" if it comes up (the clipboard was set by another app).
     func allowPasteIfAsked() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")

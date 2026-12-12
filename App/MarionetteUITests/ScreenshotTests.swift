@@ -368,15 +368,7 @@ final class ScreenshotTests: XCTestCase {
         var rotated = false
         capture("17-session-landscape", autoConnect: true, settle: 1.5) { app in
             waitForSession(app)
-            // Element frames are not a reliable sign of rotation (an iPhone reports them unrotated).
-            // The fitted zoom is: a landscape pane fits the desktop at a different scale.
-            let before = app.remoteDisplay.value as? String ?? ""
-            XCUIDevice.shared.orientation = .landscapeLeft
-            // Up to 20 s: on a loaded host the rotation and the re-fit can take several seconds.
-            for _ in 0..<40 where !rotated {
-                rotated = (app.remoteDisplay.value as? String ?? before) != before
-                if !rotated { Thread.sleep(forTimeInterval: 0.5) }
-            }
+            rotated = app.turnToLandscape()
         }
         if !rotated {
             // The app did not turn (the Duo's outer display, for one, may not). Do not leave a
@@ -396,15 +388,7 @@ final class ScreenshotTests: XCTestCase {
                 var turned = true
                 capture(name, autoConnect: true, settle: 1.5) { app in
                     waitForSession(app)
-                    if orientation == "landscape" {
-                        let before = app.remoteDisplay.value as? String ?? ""
-                        XCUIDevice.shared.orientation = .landscapeLeft
-                        turned = false
-                        for _ in 0..<40 where !turned {
-                            turned = (app.remoteDisplay.value as? String ?? before) != before
-                            if !turned { Thread.sleep(forTimeInterval: 0.5) }
-                        }
-                    }
+                    if orientation == "landscape" { turned = app.turnToLandscape() }
                     app.showInputPanel(panel)
                     app.element(panel == "Trackpad" ? "deck-trackpad" : "mac-keyboard").waitToExist()
                 }

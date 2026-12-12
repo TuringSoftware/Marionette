@@ -704,14 +704,7 @@ final class SessionFlowTests: XCTestCase {
         app.remoteDisplay.waitToExist()
         XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))
         if UIDevice.current.userInterfaceIdiom == .phone {
-            let before = app.remoteDisplay.value as? String ?? ""
-            XCUIDevice.shared.orientation = .landscapeLeft
-            var rotated = false
-            for _ in 0..<40 where !rotated {
-                rotated = (app.remoteDisplay.value as? String ?? before) != before
-                if !rotated { Thread.sleep(forTimeInterval: 0.5) }
-            }
-            try XCTSkipUnless(rotated, "the interface did not rotate to landscape on this device")
+            try XCTSkipUnless(app.turnToLandscape(), "the interface did not rotate to landscape on this device")
         }
 
         app.showInputPanel("Mac Keyboard")
