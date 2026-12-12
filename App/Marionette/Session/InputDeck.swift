@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-12. Adapt session controls to the fold and full-screen desktop.
 
 import RemoteDesktopCore
 import RemoteDesktopInteraction
@@ -28,12 +29,20 @@ struct InputDeck: View {
         GeometryReader { proxy in
             Group {
                 if isDocked {
-                    DeckPanel(session: session, surface: surface ?? .keyboard)
+                    VStack(spacing: 0) {
+                        ControlStrip(session: session)
+                        DeckPanel(session: session, surface: surface ?? .keyboard, docked: true)
+                            .disabled(!session.acceptsInput)
+                    }
+                    .background(Color(uiColor: .secondarySystemBackground))
                 } else if let surface {
-                    // Room for five rows of keys and the function row. The trackpad alone is the
-                    // same height, so going between the two leaves the remote picture where it is.
-                    let height = min(380, max(270, proxy.size.height * 0.48))
+                    // Both panels leave the same room for the picture, even in landscape.
+                    let height = DeckLayout.panelHeight(availableHeight: proxy.size.height)
                     DeckPanel(session: session, surface: surface)
+                        .allowsHitTesting(isSettled)
+                        .overlay {
+                            if !isSettled { Color.clear.contentShape(.rect).onTapGesture {} }
+                        }
                         .frame(height: height)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .onChange(of: height + proxy.safeAreaInsets.bottom, initial: true) { _, overlap in
@@ -49,10 +58,11 @@ struct InputDeck: View {
                 if clear { session.setDeckOverlap(0) }
             }
         }
-        // With nothing to draw, the deck must not take touches meant for the remote display.
-        .allowsHitTesting((isDocked || surface != nil) && isSettled)
+        // Even when settling, the panel must not pass an accidental tap through to the Mac.
+        .allowsHitTesting(isDocked || surface != nil)
         .task(id: surface) {
-            guard isDocked || surface != nil else {
+            // Docked, the switches never move under the finger.
+            guard !isDocked, surface != nil else {
                 isSettled = true
                 return
             }
@@ -70,12 +80,13 @@ struct InputDeck: View {
 private struct DeckPanel: View {
     let session: SessionModel
     let surface: DeckSurface
+    var docked = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { proxy in
             let whole = ViewRect(x: 0, y: 0, width: proxy.size.width, height: proxy.size.height)
-            let layout = DeckLayout(in: whole.size)
+            let layout = DeckLayout(in: whole.size, docked: docked)
             let growth = session.uiState.deckTrackpadGrowth
             let showsKeys = surface == .keyboard
             let trackpad = showsKeys ? layout.trackpadRegions : [whole]
@@ -106,7 +117,7 @@ private struct DeckPanel: View {
                     deckShowsKeys: showsKeys,
                     trackpadFrames: trackpad.map(CGRect.init)
                 )
-                if !trackpad.isEmpty {
+                if !docked, !trackpad.isEmpty {
                     TrackpadButton(session: session, showsKeys: showsKeys)
                         .placed(at: layout.trackpadButton)
                 }
@@ -118,10 +129,7 @@ private struct DeckPanel: View {
         .padding(.top, 8)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Edge to edge, like the system keyboard: the side strips the system keeps for its bars (the
-        // closed iPhone Duo's) or its corners hold keys and trackpad too, not just the background.
-        .ignoresSafeArea(.container, edges: .horizontal)
-        // The deck is content, like a keyboard: an opaque surface, not glass.
+        // Only the background extends under the camera. The keys and their hit regions stay clear.
         .background {
             Color(uiColor: .secondarySystemBackground)
                 .ignoresSafeArea()

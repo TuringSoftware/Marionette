@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12. Test the laptop deck and session controls.
 
 import Foundation
 import RemoteDesktopCore
@@ -40,28 +41,37 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
 }
 
 @Suite struct DeckLayoutTests {
-    @Test func withRoomAboveAndBelowTheKeysBothBandsAreTrackpad() {
-        let size = Surface.duoLaptopPose
-        let layout = DeckLayout(in: size)
-        #expect(layout.trackpadRegions.count == 2)
-        let above = layout.trackpadRegions[0], below = layout.trackpadRegions[1]
-        #expect(above.minY == 0 && above.maxY < layout.keys.minY)
-        #expect(below.minY > layout.keys.maxY && below.maxY == size.height)
-        #expect(abs(above.height - below.height) <= 1, "the keys stay in the middle")
-        #expect(above.width == size.width && below.width == size.width)
-        #expect(cell(of: layout).height == DeckLayout.maximumRowHeight)
-    }
-
-    @Test(arguments: [Surface.iPadUpright, Surface.iPadOnItsSide, Surface.duoOpenUpright])
-    func withRoomForOneBandTheKeysMoveUpAndItLiesBelowThem(size: ViewSize) {
+    @Test(arguments: [Surface.duoLaptopPose, Surface.duoOpenUpright, Surface.iPadUpright, Surface.iPadOnItsSide,
+                      Surface.iPhoneUpright, ViewSize(width: 657, height: 360)])
+    func theKeyboardLeavesOneContinuousTrackpadBelowSpace(size: ViewSize) throws {
         let layout = DeckLayout(in: size)
         #expect(layout.trackpadRegions.count == 1)
-        let band = layout.trackpadRegions[0]
-        #expect(layout.keys.minY == 0)
-        #expect(band.minY > layout.keys.maxY && band.maxY == size.height && band.width == size.width)
-        #expect(band.height >= DeckLayout.minimumBand)
-        #expect(cell(of: layout).height == DeckLayout.maximumRowHeight)
-        #expect(layout.keys.width == size.width, "the keys keep the whole width")
+        let pad = try #require(layout.trackpadRegions.last)
+        #expect(layout.keys.minY == 0 && layout.keys.width == size.width)
+        #expect(pad.minY > layout.keys.maxY && pad.maxY == size.height)
+        #expect(pad.width == size.width && pad.height >= 90)
+        #expect(cell(of: layout).height >= 38)
+        #expect(layout.keyboard == .ansi)
+    }
+
+    @Test(arguments: [ViewSize(width: 657, height: 365), ViewSize(width: 370, height: 251)])
+    func theLaptopKeepsTheTrackpadEvenOnAShortLowerPane(size: ViewSize) throws {
+        let layout = DeckLayout(in: size, docked: true)
+        let pad = try #require(layout.trackpadRegions.first)
+        #expect(layout.trackpadRegions.count == 1)
+        #expect(pad.minY >= layout.keys.maxY + DeckLayout.keySpacing)
+        #expect(pad.height >= 64 && pad.width == size.width)
+        #expect(cell(of: layout).height >= 30)
+        #expect(layout.keyboard == (size.height > 300 ? .ansi : .ansiCompact))
+        for key in layout.keyFrames {
+            #expect(!intersects(key.frame, pad))
+        }
+    }
+
+    @Test(arguments: [0.0, 280.0, 320.0, 402.0, 830.0, 1100.0])
+    func theFloatingDeckNeverTakesMoreThanHalfTheAvailableHeight(height: Double) {
+        let panel = DeckLayout.panelHeight(availableHeight: height)
+        #expect(panel == min(420, height / 2))
     }
 
     @Test(arguments: [Surface.iPhoneOnItsSide, Surface.duoOpenOnItsSide])
@@ -79,7 +89,7 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
         #expect(narrowed.width >= narrowed.height)
     }
 
-    @Test(arguments: [Surface.iPhoneUpright, Surface.duoClosedUpright, Surface.duoClosedOnItsSide])
+    @Test(arguments: [Surface.duoClosedUpright, Surface.duoClosedOnItsSide])
     func aDeckWithNothingToSpareIsAllKeys(size: ViewSize) {
         let layout = DeckLayout(in: size)
         #expect(layout.trackpadRegions.isEmpty)
@@ -124,7 +134,7 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
 }
 
 @Suite struct DeckTouchRecognizerTests {
-    /// The deck of an iPhone Duo folded like a laptop: bands above and below the keys.
+    /// The deck of an iPhone Duo folded like a laptop: a single pad below the keys.
     private let layout = DeckLayout(in: ViewSize(width: 657, height: 420))
 
     private func recognizer(showsKeys: Bool = true) -> DeckTouchRecognizer {
@@ -356,7 +366,7 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
         deck.acceptsKeys = false
         let keyClaimed = deck.claims(on("a"))
         #expect(!keyClaimed)
-        let bandClaimed = deck.claims(ViewPoint(x: 100, y: layout.trackpadRegions[1].midY))
+        let bandClaimed = deck.claims(ViewPoint(x: 100, y: layout.trackpadRegions[0].midY))
         #expect(bandClaimed, "the trackpad beside them still works")
     }
 
@@ -364,7 +374,7 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
 
     @Test func aFingerFromBesideTheKeysGrowsTheTrackpadAsItNearsThemAndKeepsItOnceThere() {
         var deck = recognizer()
-        let band = layout.trackpadRegions[1]
+        let band = layout.trackpadRegions[0]
         var point = ViewPoint(x: band.midX, y: band.maxY - 6)
         #expect(trackpad(send(&deck, sample(.began, point, at: 0))).count == 1)
         point.y = layout.keys.maxY + DeckTouchRecognizer.approachDistance / 2
@@ -382,7 +392,7 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
     @Test func aFingerRestingOnAKeyJoinsWhenTheTrackpadGrowsFromBesideIt() {
         var deck = recognizer()
         _ = send(&deck, sample(.began, on("j"), at: 0, finger: 1))
-        let band = layout.trackpadRegions[1]
+        let band = layout.trackpadRegions[0]
         _ = send(&deck, sample(.began, ViewPoint(x: 100, y: band.maxY - 4), at: 0.01, finger: 2))
         let reached = send(&deck, sample(.moved, ViewPoint(x: 100, y: layout.keys.maxY - 1), at: 0.1, finger: 2))
         #expect(deck.growth == 1)
@@ -407,7 +417,7 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
 
     @Test func aTapBesideTheKeysIsTheTrackpadsAndDoesNotGrowIt() {
         var deck = recognizer()
-        let point = ViewPoint(x: 100, y: layout.trackpadRegions[1].midY)
+        let point = ViewPoint(x: 100, y: layout.trackpadRegions[0].midY)
         #expect(trackpad(send(&deck, sample(.began, point, at: 0))).count == 1)
         #expect(trackpad(send(&deck, sample(.ended, point, at: 0.05))).count == 1)
         #expect(deck.growth == 0)
@@ -415,7 +425,7 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
 
     @Test func aFingerThatLiftsTakesItsApproachWithIt() {
         var deck = recognizer()
-        let band = layout.trackpadRegions[1]
+        let band = layout.trackpadRegions[0]
         _ = send(&deck, sample(.began, ViewPoint(x: 100, y: band.maxY - 4), at: 0, finger: 1))
         _ = send(&deck, sample(.began, ViewPoint(x: 300, y: band.maxY - 4), at: 0, finger: 2))
         let near = ViewPoint(x: 300, y: layout.keys.maxY + DeckTouchRecognizer.approachDistance / 2)
@@ -454,9 +464,9 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
     @Test func theFingerThatGrowsTheTrackpadGoesOnMovingThePointerInEvenSteps() async throws {
         let fixture = try Fixture()
         let (model, layout) = try await keyboardUp(fixture)
-        let band = layout.trackpadRegions[1]
+        let band = layout.trackpadRegions[0]
         var time = 1.0
-        var point = ViewPoint(x: band.midX, y: band.maxY - 4)
+        var point = ViewPoint(x: band.midX, y: band.midY)
         touch(model, .began, point, &time)
         var positions: [Double] = []
         var reachedKeys: Int?
@@ -490,7 +500,7 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
         var first = ViewPoint(x: 200, y: band.midY)
         touch(model, .began, first, &time)
         for _ in 0..<20 {
-            first.y += 5
+            first.y -= 5
             touch(model, .moved, first, &time)
         }
         #expect(model.uiState.deckTrackpadGrowth == 1)
@@ -498,8 +508,8 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
         #expect(model.deckTrackpadClaims(second))
         touch(model, .began, second, &time, finger: 2)
         for _ in 0..<20 {
-            first.y += 4
-            second.y += 4
+            first.y -= 4
+            second.y -= 4
             time += 0.01
             model.handleTouches([
                 TouchSample(id: 1, phase: .moved, location: first, timestamp: time),
@@ -557,12 +567,12 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
     @Test func choosingAPanelDockingAndThePasswordFieldShrinkTheTrackpadBack() async throws {
         let fixture = try Fixture()
         let (model, layout) = try await keyboardUp(fixture)
-        let band = layout.trackpadRegions[1]
+        let band = layout.trackpadRegions[0]
         var time = 1.0
         func grow() {
             var point = ViewPoint(x: band.midX, y: band.midY)
             touch(model, .began, point, &time)
-            for _ in 0..<10 {
+            for _ in 0..<15 {
                 point.y -= 6
                 touch(model, .moved, point, &time)
             }

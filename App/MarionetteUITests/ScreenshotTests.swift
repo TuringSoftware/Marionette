@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-12. Test the laptop deck and session controls.
 
 import StoreKitTest
 import UIKit
@@ -679,16 +680,14 @@ final class ScreenshotTests: XCTestCase {
         capture("20-session-docked-trackpad-simulated-fold", autoConnect: true, extra: ["-MarionetteFoldOverride", "docked"]) { app in
             waitForSession(app)
             app.element("simulated-fold-label").waitToExist()
-            // The strip is left open to show its controls.
-            app.showControls()
-            app.buttons["input-panel"].waitToExist().tap()
+            app.buttons["expand-trackpad"].waitToExist().tap()
             XCTAssertTrue(app.element("mac-keyboard").waitForNonExistence(timeout: 5))
             app.element("deck-trackpad").waitToExist()
         }
         capture("21-session-docked-keyboard-simulated-fold", autoConnect: true, extra: ["-MarionetteFoldOverride", "docked"]) { app in
             waitForSession(app)
-            // Nothing at the bottom becomes the Mac keyboard.
             app.element("mac-keyboard").waitToExist()
+            app.element("deck-trackpad").waitToExist()
         }
     }
 

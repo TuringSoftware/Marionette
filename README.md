@@ -4,25 +4,33 @@
   <img src="Docs/images/icon.png" width="128" alt="Marionette app icon">
 </p>
 
-Marionette is a remote desktop app for iPhone, iPad and iPhone Duo. It is built first for the Screen
-Sharing server that ships with every Mac, speaking Apple's own protocol, including High Performance
-mode, and works with any VNC server as a fallback.
+This independent fork of [Turing Software’s Marionette](https://github.com/TuringSoftware/Marionette)
+adapts the session controls for iPhone Duo. It preserves the upstream history and licences.
+The changes to the laptop layout and full-screen controls began on 12 December 2026.
+
+Marionette connects to the Screen Sharing server built into macOS, including High Performance
+mode, and to VNC servers. It runs on iPhone, iPad and iPhone Duo.
 
 <p align="center">
-  <img src="Docs/images/duo-library.jpg" width="49%"
-       alt="The library on an open iPhone Duo: three saved Macs, and two more found on the network">
-  <img src="Docs/images/duo-session.jpg" width="49%"
-       alt="A Mac's desktop filling an open iPhone Duo, with the control strip down one side">
+  <img src="Docs/images/laptop-controls.jpg" width="32%"
+       alt="A folded iPhone Duo with the Mac above the hinge and the controls, keyboard and trackpad below it">
+  <img src="Docs/images/desktop-only.jpg" width="65%"
+       alt="The same session unfolded with the Mac desktop filling the available width and no controls on top">
 </p>
 <p align="center">
-  <img src="Docs/images/duo-keyboard.jpg" width="30%"
-       alt="A session on an iPhone Duo held upright, with the system keyboard and its bar of modifier keys">
-  <img src="Docs/images/duo-laptop-pose.jpg" width="30%"
-       alt="A half-open iPhone Duo: the Mac's desktop above the fold and a full Mac keyboard below it">
+  <em>iPhone Duo simulator running the built-in demo session.</em>
 </p>
-<p align="center">
-  <em>On iPhone Duo: the library, a session, the system keyboard, and the Mac keyboard below the fold.</em>
-</p>
+
+## Using the session controls
+
+- **Fold like a laptop.** Type on the Mac keyboard and use the trackpad below the space bar.
+  The switch on the right expands the trackpad or brings back the keys. Tap the computer name
+  on the left to check the connection or disconnect.
+- **Unfold for the desktop.** Choose **More → Desktop Only** to fit the whole Mac, hide the keyboard
+  and collapse the controls. Touch the display to reveal the handle, then tap it to reopen the toolbar.
+  Folding and unfolding restores the last layout for each position.
+- **Use a phone in landscape.** Choose **More → Mac Keyboard**. On wide screens the controls move
+  beside the desktop, leaving the area above the keys clear. Hold the input button for other keyboards.
 
 ## Features
 
@@ -42,8 +50,7 @@ mode, and works with any VNC server as a fallback.
   transfer; shares the clipboard on request or automatically.
 - **Input.** Touch or Mac-style trackpad, with magnify, rotate, smart zoom, swipe and momentum scrolling
   passed through as real trackpad gestures; a hardware keyboard, mouse, trackpad or Apple Pencil; a
-  keyboard bar with modifiers and function keys; a full Mac keyboard with a trackpad beside its keys,
-  below the fold on iPhone Duo.
+  keyboard bar with modifiers and function keys, and a Mac keyboard with an expandable trackpad.
 - **Displays.** Fits the remote display to the device, shows a second display in its own window on
   iPad, and drives an external monitor (mirrored, external only, or both displays).
 - **Discovery.** Finds Macs and SSH servers nearby with Bonjour; passwords and keys stay in the keychain.

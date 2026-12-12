@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-12. Adapt session controls to the fold and full-screen desktop.
 
 import RemoteDesktopCore
 import RemoteDesktopInteraction
@@ -7,24 +8,64 @@ import SwiftUI
 import UIKit
 import MarionetteKit
 
-/// The session's controls: a Liquid Glass strip floating over the remote display, always above the
-/// keyboard or the deck.
-///
-/// A glass capsule of plain glyphs and a separate glass fold button share one
-/// `GlassEffectContainer`, so they morph as one material. Folded, only the button remains; it fades
-/// after a few seconds without a touch (so nothing is left over the picture when a mouse is used)
-/// and returns on a touch. ``TransferIndicator`` joins them while files move.
-///
-/// Where the system stands its bars along one side (outer display of a closed iPhone Duo), the strip
-/// is a column at the bottom of that side strip; otherwise it is centred at the bottom.
+/// The floating controls and the fitted picture share the same measurements. The stage itself
+/// stays the size of the window, so changing controls cannot request a new resolution from the Mac.
+@MainActor
+struct ControlStripLayout {
+    let insets: EdgeInsets
+    let barEdge: HorizontalEdge?
+    let isVertical: Bool
+    let usesSides: Bool
+    let bottom: CGFloat
+    let fittedInsets: EdgeInsets
+
+    init(insets: EdgeInsets, barEdge: HorizontalEdge?, session: SessionModel, docked: Bool, landscapeWidth: CGFloat) {
+        self.insets = insets
+        self.barEdge = barEdge
+        let ui = session.uiState
+        isVertical = barEdge != nil && ui.bottomObstruction == 0 && !ui.isPasswordEntryPresented
+        // A short landscape keyboard leaves space beside the picture for two groups of buttons.
+        // Each group needs at most 156 points, plus 12 points at the edge and 8 by the Mac.
+        let sideWidth = 156.0 + 12 + 8
+        usesSides = landscapeWidth >= 2 * sideWidth + 220 && barEdge == nil && ui.bottomObstruction > 0
+            && !ui.isPasswordEntryPresented && !session.transfers.hasActivity
+        bottom = max(ui.bottomObstruction + 8, ui.showsFullScreen ? 10 : insets.bottom + 4)
+        var fit = insets
+        // The Duo keeps a side inset for its vertical navigation bar even when the bar is
+        // hidden. Return that space to the desktop. Preserve the opposite edge and camera.
+        if ui.showsFullScreen {
+            if !ui.isWindowed { fit.bottom = 0 }
+            if barEdge == .leading { fit.leading = 0 }
+            if barEdge == .trailing { fit.trailing = 0 }
+        }
+        let showsStrip = !docked && (!ui.areControlsCollapsed || session.transfers.hasActivity)
+        if showsStrip || ui.isPasswordEntryPresented {
+            // A row of 44-point buttons and a little separation from the edge of the picture.
+            if isVertical {
+                if barEdge == .leading { fit.leading = max(insets.leading, 60) }
+                if barEdge == .trailing { fit.trailing = max(insets.trailing, 60) }
+            } else if usesSides {
+                fit.leading += sideWidth
+                fit.trailing += sideWidth
+                fit.bottom = ui.bottomObstruction
+            } else {
+                fit.bottom = bottom + 44 + 6
+            }
+        } else if !docked {
+            // The handle is transient. Never move the Mac each time a finger reveals it.
+            fit.bottom = max(fit.bottom, ui.bottomObstruction)
+        }
+        fittedInsets = fit
+    }
+}
+
+/// The controls live in the lower pane of a folded device. Elsewhere they float in a glass strip
+/// that collapses into a fading handle. On the outer display of a closed iPhone Duo the system can
+/// put its bars on one side, in which case the floating strip stands vertically.
 struct ControlStrip: View {
     let session: SessionModel
-    /// The system's own reserve at the bottom of the screen (the home indicator's strip).
-    var bottomInset: CGFloat = 0
-    var leadingInset: CGFloat = 0
-    var trailingInset: CGFloat = 0
-    /// The side the system stands its bars up along, if it does.
-    var barEdge: HorizontalEdge?
+    /// No floating layout when the deck has a pane of its own.
+    var placement: ControlStripLayout?
 
     @Namespace private var glass
     @Environment(\.openWindow) private var openWindow
@@ -39,21 +80,21 @@ struct ControlStrip: View {
         return division.maxX
     }
 
-    /// A column in the side strip. Not while a keyboard or the deck is up: those take the full
-    /// width, side strip included, and leave no height for a column above them.
-    private var isVertical: Bool {
-        barEdge != nil && session.uiState.bottomObstruction == 0
+    var body: some View {
+        if let placement {
+            floatingControls(placement)
+        } else {
+            laptopControls
+        }
     }
 
-    var body: some View {
+    private func floatingControls(_ placement: ControlStripLayout) -> some View {
         let ui = session.uiState
         let collapsed = ui.areControlsCollapsed
-        let vertical = isVertical
-        // In full screen there is no home indicator to keep clear of.
-        let rest = ui.showsFullScreen ? 10 : bottomInset + 4
-        let bottom = max(ui.bottomObstruction + 8, rest)
+        let vertical = placement.isVertical
+        let bottom = placement.bottom
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        GlassEffectContainer(spacing: 10) {
+        return GlassEffectContainer(spacing: 10) {
             layout {
                 // Before the controls, so that the fold button keeps its place at the end.
                 if session.transfers.hasActivity {
@@ -61,7 +102,9 @@ struct ControlStrip: View {
                         .glassEffectID("transfers", in: glass)
                 }
                 if !collapsed {
-                    if vertical {
+                    if placement.usesSides {
+                        sideControls
+                    } else if vertical {
                         // The column shares the side strip with the title bar's own buttons above
                         // it, except in full screen, where there are none.
                         controls(vertical: true, compact: !ui.showsFullScreen)
@@ -74,16 +117,24 @@ struct ControlStrip: View {
                 }
                 // Faded means removed: a merely transparent view stops taking taps once shown again.
                 // With VoiceOver it stays, since the touch that brings it back cannot be found by ear.
-                if !collapsed || ui.isControlsHandleVisible || voiceOverEnabled { foldButton(collapsed: collapsed, vertical: vertical) }
+                ZStack {
+                    if !collapsed || ui.isControlsHandleVisible || voiceOverEnabled {
+                        foldButton(collapsed: collapsed, vertical: vertical)
+                            .transition(.opacity)
+                    }
+                }
+                // A fixed slot keeps the touch target in place as the handle reappears.
+                .frame(width: 44, height: 44)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: vertical ? .infinity : nil, alignment: alignment(collapsed: collapsed, vertical: vertical))
-        .padding(.leading, sidePadding(.leading, vertical: vertical))
-        .padding(.trailing, sidePadding(.trailing, vertical: vertical))
+        .frame(maxWidth: .infinity, maxHeight: vertical ? .infinity : nil, alignment: alignment(collapsed: collapsed, placement: placement))
+        .padding(.leading, sidePadding(.leading, placement: placement))
+        .padding(.trailing, sidePadding(.trailing, placement: placement))
         .padding(.bottom, bottom)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: collapsed)
+        // The handle is the way back. A sliding hit target can pass a quick second tap to the Mac.
+        .animation(nil, value: collapsed)
         .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: vertical)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: ui.isControlsHandleVisible)
+        .animation(reduceMotion || ui.isControlsHandleVisible ? nil : .easeOut(duration: 0.2), value: ui.isControlsHandleVisible)
         .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: session.transfers.hasActivity)
         .animation(reduceMotion ? nil : .snappy, value: bottom)
         // Like the session's title bar, the strip is dark glass with light glyphs in either
@@ -91,19 +142,101 @@ struct ControlStrip: View {
         .environment(\.colorScheme, .dark)
     }
 
-    private func alignment(collapsed: Bool, vertical: Bool) -> Alignment {
-        if vertical { return barEdge == .leading ? .bottomLeading : .bottomTrailing }
+    private func alignment(collapsed: Bool, placement: ControlStripLayout) -> Alignment {
+        if placement.isVertical { return placement.barEdge == .leading ? .bottomLeading : .bottomTrailing }
         return collapsed ? .trailing : .center
     }
 
-    /// As a column, the strip is centred in the side strip the system reserves for its bar. Across
-    /// the screen in full screen, that reserve holds no bar, so the strip centres on the whole width.
-    private func sidePadding(_ side: HorizontalEdge, vertical: Bool) -> CGFloat {
-        var inset = side == .leading ? leadingInset : trailingInset
-        if vertical, side == barEdge { return max((inset - 44) / 2, 10) }
-        if side == barEdge, session.uiState.showsFullScreen { inset = 0 }
-        if side == .leading { return max(12 + inset, vertical ? 0 : foldClearance + 8) }
+    /// Centre a column in the side strip the system reserves for its bar.
+    private func sidePadding(_ side: HorizontalEdge, placement: ControlStripLayout) -> CGFloat {
+        let inset = side == .leading ? placement.insets.leading : placement.insets.trailing
+        if placement.isVertical, side == placement.barEdge { return max((inset - 44) / 2, 10) }
+        if side == .leading { return max(12 + inset, placement.isVertical ? 0 : foldClearance + 8) }
         return 12 + inset
+    }
+
+    // MARK: Laptop
+
+    /// Keep both switches in place when the trackpad expands, clear of every key and gesture.
+    private var laptopControls: some View {
+        GeometryReader { proxy in
+            let wide = proxy.size.width >= 540
+            HStack(spacing: 2) {
+                connectionMenu
+                Spacer(minLength: 0)
+                if session.transfers.hasActivity {
+                    StripTransferIndicator(session: session, vertical: false)
+                }
+                inputModeButton
+                if session.acceptsInput {
+                    SessionPasteControl(session: session, tipArrowEdge: .top)
+                }
+                if wide {
+                    actualSizeButton
+                    fitButton
+                }
+                moreMenu(includesZoom: !wide)
+                HStack(spacing: 0) {
+                    deckChoice(.deckKeyboard, symbol: "keyboard", id: "show-mac-keyboard")
+                    deckChoice(.trackpad, symbol: Self.symbol(for: .trackpad), id: "expand-trackpad")
+                }
+                .background(.quaternary, in: .capsule)
+                .padding(.leading, 6)
+                .disabled(!session.acceptsInput)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 48)
+        }
+        .frame(height: 48)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("laptop-controls")
+    }
+
+    private var connectionMenu: some View {
+        let warning = session.info != nil && !session.isSessionEncrypted
+        return Menu {
+            SessionConnectionMenu(session: session)
+        } label: {
+            HStack(spacing: 6) {
+                if session.info != nil {
+                    Image(systemName: warning ? "lock.open.fill" : "lock.fill")
+                        .foregroundStyle(warning ? .yellow : Color.secondary)
+                }
+                Text(warning ? String(localized: "Not Secure") : session.title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 5)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .tint(.primary)
+        .accessibilityLabel(session.title)
+        .accessibilityValue(session.statusLine)
+        .accessibilityIdentifier("connection-menu")
+    }
+
+    private func deckChoice(_ panel: InputPanel, symbol: String, id: String) -> some View {
+        let selected = session.uiState.inputPanel.docked == panel
+        return Button {
+            session.setInputPanel(panel)
+        } label: {
+            glyph(symbol)
+                .frame(width: 48, height: 40)
+                .background(selected ? Color(uiColor: .systemGray3) : .clear, in: .capsule)
+                .contentShape(.rect)
+                .frame(height: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(panel.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Label(panel.title, systemImage: symbol) }
+        .accessibilityIdentifier(id)
     }
 
     // MARK: Pieces
@@ -125,38 +258,68 @@ struct ControlStrip: View {
         .accessibilityIdentifier(collapsed ? "expand-controls" : "collapse-controls")
     }
 
+    @ViewBuilder
+    private func inputButtons(vertical: Bool) -> some View {
+        inputModeButton
+        inputPanelButton
+        if session.acceptsInput {
+            SessionPasteControl(session: session, tipArrowEdge: vertical ? (placement?.barEdge == .leading ? .leading : .trailing) : .bottom)
+        }
+    }
+
+    private var canExitFullScreen: Bool { session.uiState.isFullScreen && !session.uiState.isWindowed }
+
+    private var exitFullScreenButton: some View {
+        item("Exit Full Screen", systemImage: "arrow.down.right.and.arrow.up.left") { setFullScreen(false) }
+            .accessibilityIdentifier("exit-full-screen")
+    }
+
+    /// On a landscape phone, keep the entire height above the keyboard for the picture.
+    private var sideControls: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 2) { inputButtons(vertical: false) }
+                .padding(.horizontal, 6)
+                .glassEffect(.regular, in: .capsule)
+            Spacer(minLength: 0)
+            HStack(spacing: 2) {
+                if !canExitFullScreen { fitButton }
+                moreMenu(includesZoom: true)
+                if canExitFullScreen { exitFullScreenButton }
+            }
+            .padding(.horizontal, 6)
+            .glassEffect(.regular, in: .capsule)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("control-strip")
+    }
+
     private func controls(vertical: Bool, compact: Bool) -> some View {
-        let ui = session.uiState
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
         return layout {
-            inputModeButton
-            inputPanelButton
-            if session.acceptsInput {
-                SessionPasteControl(session: session, tipArrowEdge: vertical ? (barEdge == .leading ? .leading : .trailing) : .bottom)
-            }
+            inputButtons(vertical: vertical)
             StripDivider(vertical: vertical)
-            // Screen Sharing's two zooms: Scale to Fit, which keeps the picture fitted through
-            // rotations and folds, and Actual Size, a zoom like any other.
-            if !compact {
-                item("Actual Size", systemImage: "1.magnifyingglass") { session.setZoomMode(.actualSize) }
-                    .accessibilityIdentifier("actual-size")
-            }
-            item("Scale to Fit", systemImage: "arrow.up.left.and.down.right.magnifyingglass") { session.setScaleToFit(true) }
-                .disabled(ui.zoomMode == .fit)
-                .accessibilityIdentifier("scale-to-fit")
+            if !compact { actualSizeButton }
+            fitButton
             StripDivider(vertical: vertical)
-            moreMenu
-            // In a window there is no leaving full screen: the session is the window.
-            if ui.isFullScreen && !ui.isWindowed {
-                item("Exit Full Screen", systemImage: "arrow.down.right.and.arrow.up.left") { setFullScreen(false) }
-                    .accessibilityIdentifier("exit-full-screen")
-            }
+            moreMenu(includesZoom: compact)
+            if canExitFullScreen { exitFullScreenButton }
         }
         .padding(vertical ? .vertical : .horizontal, 6)
         .glassEffect(.regular, in: .capsule)
         .glassEffectID("controls", in: glass)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("control-strip")
+    }
+
+    private var actualSizeButton: some View {
+        item("Actual Size", systemImage: "1.magnifyingglass") { session.setZoomMode(.actualSize) }
+            .accessibilityIdentifier("actual-size")
+    }
+
+    private var fitButton: some View {
+        item("Scale to Fit", systemImage: "arrow.up.left.and.down.right.magnifyingglass") { session.setScaleToFit(true) }
+            .disabled(session.uiState.zoomMode == .fit)
+            .accessibilityIdentifier("scale-to-fit")
     }
 
     private func glyph(_ systemImage: String) -> some View {
@@ -183,12 +346,9 @@ struct ControlStrip: View {
         .disabled(session.externalDisplayMode == .externalOnly)
     }
 
-    /// A press shows or hides the on-screen input (the last shown, or the Settings default); a long
-    /// press chooses one. Docked, a press switches between trackpad and Mac keyboard, and the other
-    /// options are disabled.
+    /// A press shows or hides the last panel. A long press chooses one.
     private var inputPanelButton: some View {
-        let ui = session.uiState
-        let panel = ui.inputPanel
+        let panel = session.uiState.inputPanel
         // No Large Content Viewer here, unlike the other glyphs: it is shown by holding, and holding
         // this one opens its menu.
         // The glyph is the panel on screen, or the one a press brings up: never a "hide" glyph.
@@ -196,16 +356,13 @@ struct ControlStrip: View {
         .buttonStyle(.plain)
         .accessibilityLabel("On-Screen Input")
         .accessibilityValue(panel.title)
-        .accessibilityHint(ui.isDeckDocked
-            ? "Switches the lower screen between the trackpad and the Mac keyboard"
-            : "Shows or hides the on-screen input. Press and hold to choose input type")
+        .accessibilityHint("Shows or hides the on-screen input. Press and hold to choose input type")
         .accessibilityIdentifier("input-panel")
         .contextMenu {
             ForEach(InputPanel.allCases, id: \.self) { option in
                 Toggle(isOn: Binding(get: { session.uiState.inputPanel == option }, set: { if $0 { session.setInputPanel(option) } })) {
                     Label(option.title, systemImage: Self.symbol(for: option))
                 }
-                .disabled(session.uiState.isDeckDocked && !option.isAvailableDocked)
             }
         }
         .disabled(!session.acceptsInput)
@@ -231,10 +388,19 @@ struct ControlStrip: View {
 
     // MARK: More
 
-    private var moreMenu: some View {
+    private func moreMenu(includesZoom: Bool) -> some View {
         Menu {
-            if hasViewMenu {
-                Menu("View", systemImage: "display.2") { viewMenuContent }
+            if !session.uiState.isDeckDocked {
+                Button("Desktop Only", systemImage: "display") { session.showDesktopOnly() }
+                    .accessibilityIdentifier("desktop-only")
+                if session.uiState.inputPanel != .deckKeyboard {
+                    Button("Mac Keyboard", systemImage: Self.symbol(for: .deckKeyboard)) { session.setInputPanel(.deckKeyboard) }
+                        .disabled(!session.acceptsInput)
+                        .accessibilityIdentifier("open-mac-keyboard")
+                }
+            }
+            if includesZoom || session.layout.displays.count > 1 || !session.availableExternalDisplayModes.isEmpty {
+                Menu("View", systemImage: "display.2") { viewMenuContent(includesZoom: includesZoom) }
                     .accessibilityIdentifier("view-menu")
             }
             if !session.features.qualityPresets.isEmpty {
@@ -312,12 +478,13 @@ struct ControlStrip: View {
         }
     }
 
-    private var hasViewMenu: Bool {
-        session.layout.displays.count > 1 || !session.availableExternalDisplayModes.isEmpty
-    }
-
     @ViewBuilder
-    private var viewMenuContent: some View {
+    private func viewMenuContent(includesZoom: Bool) -> some View {
+        if includesZoom {
+            Button("Scale to Fit", systemImage: "arrow.up.left.and.down.right.magnifyingglass") { session.setScaleToFit(true) }
+                .disabled(session.uiState.zoomMode == .fit)
+            Button("Actual Size", systemImage: "1.magnifyingglass") { session.setZoomMode(.actualSize) }
+        }
         if session.layout.displays.count > 1 {
             Picker("Display", selection: Binding(get: { session.selectedDisplay?.id }, set: { if let id = $0 { session.selectDisplay(id) } })) {
                 ForEach(session.layout.displays) { display in

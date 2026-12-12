@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-12. Adapt session controls to the fold and full-screen desktop.
 
 import RemoteDesktopCore
 import RemoteDesktopInteraction
@@ -9,13 +10,13 @@ import MarionetteKit
 
 /// A session, from "Connecting…" to the live remote display.
 ///
-/// Two presentations: with system chrome (title bar, clock, home indicator), the default; and full
-/// screen, where the remote display has the whole screen and system gestures must be made twice. In
-/// both, the session's controls float in a strip at the bottom (``ControlStrip``).
+/// The remote display can use the whole screen or leave room for the system bars. Folded like a
+/// laptop, the upper pane belongs to the remote display and the controls move to the lower pane.
 struct SessionScreen: View {
     let session: SessionModel
     @Environment(\.launchOptions) private var launchOptions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var haptics = GestureHaptics()
 
     private var showsRemoteDisplay: Bool { session.phase.showsRemoteDisplay }
@@ -27,13 +28,16 @@ struct SessionScreen: View {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         return scene?.screen.traitCollection.userInterfaceStyle == .dark ? .dark : .light
     }
-    /// No title bar: the user's full screen, or a window smaller than the screen (iPad), where a
-    /// session is always shown this way.
-    private var hidesTitleBar: Bool { showsRemoteDisplay && session.uiState.showsFullScreen }
+    /// In landscape on a phone, showing the title and an input panel at once leaves very
+    /// little height for the Mac. The title returns as soon as the panel closes.
+    private var hidesTitleBar: Bool {
+        let typing = verticalSizeClass == .compact && session.uiState.inputPanel != .hidden && session.acceptsInput
+        return showsRemoteDisplay && (session.uiState.showsFullScreen || typing)
+    }
     /// The user's full screen with the whole screen to itself: only then are the system's own
     /// overlays and gestures held back. A window has no clock or home indicator to hide, and its
     /// edges are not the screen's.
-    private var ownsTheScreen: Bool { showsRemoteDisplay && session.uiState.isFullScreen && !session.uiState.isWindowed }
+    private var ownsTheScreen: Bool { showsRemoteDisplay && session.uiState.showsFullScreen && !session.uiState.isWindowed }
 
     var body: some View {
         NavigationStack {
@@ -42,7 +46,7 @@ struct SessionScreen: View {
                 .navigationSubtitle(session.statusLine)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
-                .toolbarTitleMenu { titleMenu }
+                .toolbarTitleMenu { SessionConnectionMenu(session: session) }
                 .toolbarVisibility(hidesTitleBar ? .hidden : .automatic, for: .navigationBar)
                 // The remote display's letterbox is black in either appearance; bars must read on it.
                 .toolbarColorScheme(showsRemoteDisplay ? .dark : nil, for: .navigationBar)
@@ -151,10 +155,13 @@ struct SessionScreen: View {
             }
         }
     }
+}
 
-    /// What the title's menu says about the connection.
-    @ViewBuilder
-    private var titleMenu: some View {
+/// The title's menu belongs to the navigation bar or to the lower pane, depending on the fold.
+struct SessionConnectionMenu: View {
+    let session: SessionModel
+
+    var body: some View {
         if let info = session.info {
             Section(info.remoteName) {
                 Label(info.mode.title, systemImage: info.mode == .highPerformance ? "bolt.fill" : "display")

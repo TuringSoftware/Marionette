@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12. Test the laptop deck and session controls.
 
 import Foundation
 import RemoteDesktopCore
@@ -68,23 +69,20 @@ import Testing
         #expect(next.uiState.inputMode == .trackpad)
     }
 
-    /// The picture has the whole screen in full screen or not: the bars and the home indicator come
-    /// and go over it, and nothing about the picture changes with them.
-    @Test func fullScreenChangesNothingAboutThePicture() async throws {
+    @Test func aFittedDesktopKeepsTheMenuAndDockClearOfTheSessionControls() async throws {
         let model = try await Fixture().connectedModel()
-        let insets = ViewInsets(top: 100, bottom: 34)
-        model.stageLayoutChanged(size: CGSize(width: 400, height: 800), safeArea: insets, deviceScale: 2)
-        #expect(model.uiState.viewport.safeAreaInsets == ViewInsets.zero)
-        #expect(model.uiState.viewport.availableRect.height == 800)
-        let before = model.uiState.viewport
-
+        let insets = ViewInsets(top: 68, left: 62, bottom: 76, right: 62)
+        let size = CGSize(width: 874, height: 402)
+        model.stageLayoutChanged(size: size, safeArea: insets, deviceScale: 3)
+        let fitted = model.uiState.viewport.contentFrame
+        #expect(fitted.minY >= insets.top && fitted.maxY <= size.height - insets.bottom)
+        #expect(fitted.minX >= insets.left && fitted.maxX <= size.width - insets.right)
         model.setFullScreen(true)
-        #expect(model.uiState.viewport == before)
-        model.stageLayoutChanged(size: CGSize(width: 400, height: 800), safeArea: insets, deviceScale: 2)
-        #expect(model.uiState.viewport == before)
-
+        model.stageLayoutChanged(size: size, safeArea: .zero, deviceScale: 3)
+        #expect(model.uiState.viewport.contentFrame.height > fitted.height)
         model.setFullScreen(false)
-        #expect(model.uiState.viewport == before)
+        model.stageLayoutChanged(size: size, safeArea: insets, deviceScale: 3)
+        #expect(model.uiState.viewport.contentFrame == fitted)
         model.disconnect()
     }
 
@@ -98,7 +96,7 @@ import Testing
         model.setWindowed(true)
         #expect(model.uiState.showsFullScreen)
         #expect(!model.uiState.isFullScreen)
-        #expect(model.uiState.viewport.safeAreaInsets == ViewInsets.zero)
+        #expect(model.uiState.viewport.safeAreaInsets == insets)
         // There is no leaving full screen in a window, and no entering it for later either.
         model.setFullScreen(false)
         #expect(model.uiState.showsFullScreen)
@@ -107,12 +105,12 @@ import Testing
         #expect(!SessionPreferences(defaults: fixture.defaults).isFullScreen)
         model.stageLayoutChanged(size: CGSize(width: 900, height: 640), safeArea: insets, deviceScale: 2)
         #expect(model.uiState.viewport.availableRect.width == 900)
-        #expect(model.uiState.viewport.availableRect.height == 640)
+        #expect(model.uiState.viewport.availableRect.height == 560)
 
         // Back to the whole screen: the title bar returns, as the user had it, over the picture.
         model.setWindowed(false)
         #expect(!model.uiState.showsFullScreen)
-        #expect(model.uiState.viewport.safeAreaInsets == ViewInsets.zero)
+        #expect(model.uiState.viewport.safeAreaInsets == insets)
 
         // A user who chose full screen keeps it through a spell in a window.
         model.setFullScreen(true)
@@ -127,7 +125,10 @@ import Testing
         let fixture = try Fixture()
         let model = fixture.makeModel()
         model.setInputPanel(.systemKeyboard)
+        model.setKeyboardOverlap(328)
         model.setDeckDocked(true)
+        #expect(model.uiState.bottomObstruction == 0)
+        #expect(model.uiState.viewport.obstructionInsets == .zero)
         // The pane below the fold is always in use: the system keyboard becomes the Mac keyboard.
         #expect(!model.uiState.isKeyboardRequested)
         #expect(model.uiState.inputPanel == .deckKeyboard)
@@ -226,28 +227,52 @@ import Testing
         #expect(SessionPreferences(defaults: fixture.defaults).dockedInputPanel == .deckKeyboard)
     }
 
-    @Test func dockingFoldsTheControlStripAwayAndUnfoldingBringsItBack() throws {
+    @Test func desktopOnlySurvivesACompleteLaptopCycle() throws {
         let fixture = try Fixture()
         let model = fixture.makeModel()
-        #expect(!model.uiState.areControlsCollapsed)
-        model.setDeckDocked(true)
-        #expect(model.uiState.areControlsCollapsed)
-        // Folding the strip away by itself is not the user's choice, and is not kept as one.
-        #expect(!SessionPreferences(defaults: fixture.defaults).areControlsCollapsed)
-        model.setDeckDocked(false)
-        #expect(!model.uiState.areControlsCollapsed)
+        model.setInputPanel(.deckKeyboard)
+        model.setZoomMode(.actualSize)
+        model.showDesktopOnly()
+        #expect(model.uiState.zoomMode == .fit)
+        #expect(model.uiState.isFullScreen && model.uiState.areControlsCollapsed)
+        #expect(model.uiState.inputPanel == .hidden)
 
-        // A choice made while docked is the user's, and stays.
         model.setDeckDocked(true)
-        model.setControlsCollapsed(false)
+        #expect(model.uiState.deckSurface == .keyboard)
+        model.toggleInputPanel()
         model.setDeckDocked(false)
+        #expect(model.uiState.deckSurface == nil)
+        #expect(!model.uiState.isKeyboardRequested)
+        #expect(model.uiState.isFullScreen && model.uiState.areControlsCollapsed)
+        #expect(model.uiState.isControlsHandleVisible)
+        model.setControlsCollapsed(false)
+        model.toggleInputPanel()
+        #expect(model.uiState.deckSurface == .keyboard)
+    }
+
+    @Test func theFoldHasItsOwnControlsAndNeverChangesTheUnfoldedDesktop() throws {
+        let fixture = try Fixture()
+        let model = fixture.makeModel()
+        model.setDeckDocked(true)
+        #expect(model.uiState.showsFullScreen)
+        #expect(!model.uiState.isFullScreen)
+        model.setInputPanel(.trackpad)
+        model.setDeckDocked(false)
+        #expect(!model.uiState.showsFullScreen)
         #expect(!model.uiState.areControlsCollapsed)
-        model.setDeckDocked(true)
-        model.setControlsCollapsed(false)
+        #expect(model.uiState.inputPanel == .hidden)
+
+        model.setFullScreen(true)
         model.setControlsCollapsed(true)
+        model.setDeckDocked(true)
+        #expect(model.uiState.inputPanel == .trackpad)
+        model.setInputPanel(.deckKeyboard)
         model.setDeckDocked(false)
-        #expect(model.uiState.areControlsCollapsed)
-        #expect(SessionPreferences(defaults: fixture.defaults).areControlsCollapsed)
+        #expect(model.uiState.isFullScreen && model.uiState.areControlsCollapsed)
+        #expect(model.uiState.inputPanel == .hidden)
+        let next = fixture.makeModel()
+        #expect(next.uiState.isFullScreen && next.uiState.areControlsCollapsed)
+        #expect(next.uiState.inputPanel == .hidden)
     }
 
     @Test func theHandleOfACollapsedStripFadesAndATouchBringsItBack() async throws {

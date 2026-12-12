@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-12. Test the laptop deck and session controls.
 
 import UIKit
 import XCTest
@@ -53,6 +54,7 @@ extension XCUIApplication {
     /// Opens the control strip if it is folded into its handle. The handle fades when the screen
     /// has not been touched for a while; a touch brings it back.
     func showControls() {
+        if buttons["connection-menu"].exists { return }
         if buttons["collapse-controls"].waitForExistence(timeout: 2) { return }
         let handle = buttons["expand-controls"]
         if !handle.exists || !handle.isHittable { remoteDisplay.tap() }

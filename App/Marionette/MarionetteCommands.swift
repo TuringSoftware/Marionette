@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-12. Adapt session controls to the fold and full-screen desktop.
 
 import RemoteDesktopCore
 import RemoteDesktopInteraction
@@ -47,6 +48,7 @@ enum AppShortcut {
         .keyboardF, .keyboardH, .keyboardT, .keyboardK, .keyboardO, .keyboardM, .keyboardW,
     ]
 
+    @MainActor
     static func isAppShortcut(_ key: UIKey) -> Bool {
         let held = key.modifierFlags.intersection([.control, .alternate, .command, .shift])
         return held == [.control, .alternate, .command] && keys.contains(key.keyCode)
@@ -95,13 +97,18 @@ struct MarionetteCommands: Commands {
         }
         CommandMenu("Session") {
             Group {
-            // Toggles with one fixed title each: a checkmark says the state, and a menu this narrow
-            // keeps every title on one line.
-            Toggle("Full Screen", isOn: Binding(get: { session?.uiState.isFullScreen == true }, set: { session?.setFullScreen($0) }))
+            Button("Desktop Only") { session?.showDesktopOnly() }
+                .disabled(session == nil || session?.uiState.isDeckDocked == true)
+            // The laptop controls are permanent, regardless of the choices for an unfolded device.
+            Toggle("Full Screen", isOn: Binding(get: { session?.uiState.showsFullScreen == true }, set: { session?.setFullScreen($0) }))
                 .keyboardShortcut(KeyEquivalent(AppShortcut.fullScreen), modifiers: AppShortcut.modifiers)
-                .disabled(session == nil || session?.uiState.isWindowed == true)
-            Toggle("Show Controls", isOn: Binding(get: { session?.uiState.areControlsCollapsed == false }, set: { session?.setControlsCollapsed(!$0) }))
+                .disabled(session == nil || session?.uiState.isWindowed == true || session?.uiState.isDeckDocked == true)
+            Toggle("Show Controls", isOn: Binding(
+                get: { session?.uiState.isDeckDocked == true || session?.uiState.areControlsCollapsed == false },
+                set: { session?.setControlsCollapsed(!$0) }
+            ))
                 .keyboardShortcut(KeyEquivalent(AppShortcut.controls), modifiers: AppShortcut.modifiers)
+                .disabled(session == nil || session?.uiState.isDeckDocked == true)
             Divider()
             // A checkmark on the current choice; the switching shortcut sits beside the choice it
             // would make.

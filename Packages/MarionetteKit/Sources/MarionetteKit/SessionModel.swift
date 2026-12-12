@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12. Adapt session controls to the fold and full-screen desktop.
 
 public import CoreGraphics
 public import Foundation
@@ -206,8 +207,6 @@ public final class SessionModel: Identifiable {
     @ObservationIgnored private var bannerAfterReconnect: SessionBanner?
     /// A running tally of what has been sent, for accessibility and tests.
     @ObservationIgnored public private(set) var inputTally = InputTally()
-    @ObservationIgnored private var stageSafeArea = ViewInsets.zero
-    @ObservationIgnored private var controlsCollapsedBeforeDocking: Bool?
     /// The panel shown before folding like a laptop; it comes back on unfolding, whatever the lower
     /// pane held meanwhile.
     @ObservationIgnored private var inputPanelBeforeDocking: InputPanel?
@@ -483,7 +482,7 @@ public final class SessionModel: Identifiable {
     }
 
     /// Whether nothing on the network can read the session: the protocol encrypts, or a tunnel does.
-    private var isSessionEncrypted: Bool {
+    public var isSessionEncrypted: Bool {
         info.map { $0.isEncrypted || $0.isTunnelled } ?? false
     }
 
@@ -1082,24 +1081,22 @@ public final class SessionModel: Identifiable {
     }
 
     /// The layout docked the deck beside the remote display (a device folded like a laptop), or
-    /// stopped doing so. Docked, the control strip steps aside; it comes back the way it was.
+    /// stopped doing so. The deck has its own controls. Leave the flat layout preferences alone.
     public func setDeckDocked(_ docked: Bool) {
         guard docked != uiState.isDeckDocked else { return }
         cancelGestures()
         uiState.isDeckDocked = docked
         if docked {
+            // The old stage can go away before receiving the software keyboard's hide notification.
+            setKeyboardOverlap(0)
             setDeckOverlap(0)
-            controlsCollapsedBeforeDocking = uiState.areControlsCollapsed
-            collapseControls(true)
+            handleFadeTask?.cancel()
             inputPanelBeforeDocking = uiState.inputPanel
             // Read at each fold: the choice may have been made in another window since this one opened.
             let chosen = SessionPreferences(defaults: dependencies.defaults).dockedInputPanel
             uiState.inputPanel = chosen ?? uiState.inputPanel.docked
         } else {
-            if let before = controlsCollapsedBeforeDocking {
-                controlsCollapsedBeforeDocking = nil
-                collapseControls(before)
-            }
+            screenTouched()
             if let before = inputPanelBeforeDocking {
                 inputPanelBeforeDocking = nil
                 uiState.inputPanel = before
@@ -1108,13 +1105,20 @@ public final class SessionModel: Identifiable {
         }
     }
 
-    /// Full screen: the remote display takes the whole screen, under the camera too, with no bars,
-    /// clock or home indicator. Kept for the next session.
+    /// One step from a keyboard or a zoomed view to just the fitted Mac. The handle fades as usual.
+    public func showDesktopOnly() {
+        guard !uiState.isDeckDocked else { return }
+        setInputPanel(.hidden)
+        setZoomMode(.fit)
+        setFullScreen(true)
+        setControlsCollapsed(true)
+    }
+
+    /// Full screen hides system bars. A folded device already dedicates its upper pane to the Mac.
     public func setFullScreen(_ fullScreen: Bool) {
         // In a window the session is always full screen; there is nothing to enter or leave, and
         // the choice kept for sessions that have the whole screen stays as it is.
-        guard !uiState.isWindowed, fullScreen != uiState.isFullScreen else { return }
-        // The picture keeps its size: only the bars and the home indicator come and go over it.
+        guard !uiState.isWindowed, !uiState.isDeckDocked, fullScreen != uiState.isFullScreen else { return }
         uiState.isFullScreen = fullScreen
         savePreferences()
     }
@@ -1128,21 +1132,16 @@ public final class SessionModel: Identifiable {
 
     /// Folds the control strip into its handle, or opens it again. Kept for the next session.
     public func setControlsCollapsed(_ collapsed: Bool) {
-        // A choice made while docked is the user's own: it stays when the device unfolds.
-        if uiState.isDeckDocked { controlsCollapsedBeforeDocking = nil }
-        collapseControls(collapsed)
-        savePreferences()
-    }
-
-    private func collapseControls(_ collapsed: Bool) {
+        guard !uiState.isDeckDocked else { return }
         uiState.areControlsCollapsed = collapsed
+        savePreferences()
         uiState.isControlsHandleVisible = true
         scheduleHandleFade()
     }
 
     /// A finger touched the screen: the handle of a collapsed control strip shows itself again.
     public func screenTouched() {
-        guard uiState.areControlsCollapsed else { return }
+        guard uiState.areControlsCollapsed, !uiState.isDeckDocked else { return }
         if !uiState.isControlsHandleVisible { uiState.isControlsHandleVisible = true }
         scheduleHandleFade()
     }
@@ -1188,13 +1187,8 @@ public final class SessionModel: Identifiable {
     /// The stage view's geometry, in its own coordinate space.
     public func stageLayoutChanged(size: CGSize, safeArea: ViewInsets, deviceScale: Double) {
         var viewport = uiState.viewport
-        stageSafeArea = safeArea
         viewport.viewSize = ViewSize(width: size.width, height: size.height)
-        // The picture has the whole screen, under the camera and to every edge, in full screen or
-        // not: out of full screen the bars and the home indicator are laid over it (glass, as bars
-        // over content are), so that entering or leaving full screen changes neither the picture
-        // nor the size the remote display is asked to be.
-        viewport.safeAreaInsets = .zero
+        viewport.safeAreaInsets = safeArea
         viewport.deviceScale = deviceScale
         if viewport != uiState.viewport {
             uiState.viewport = viewport
@@ -1247,7 +1241,8 @@ public final class SessionModel: Identifiable {
     /// picture is only there.
     private var stagePane: ViewSize {
         if externalDisplayMode == .externalOnly, let externalScreen { return externalScreen.size }
-        return uiState.viewport.bounds.inset(by: uiState.viewport.safeAreaInsets).size
+        // Bars and input panels change the local fit, never the resolution negotiated with the Mac.
+        return uiState.viewport.bounds.size
     }
 
     private var stagePaneScale: Double {
@@ -1666,8 +1661,9 @@ public final class SessionModel: Identifiable {
         _ body: (inout any GestureInterpreter, inout InteractionContext) -> [InteractionEffect]
     ) {
         switch (surface, uiState.inputMode) {
-        case (.deck, _), (.stage, .trackpad) where externalDisplayMode == .externalOnly:
-            // With the picture on the monitor, this screen is a trackpad and nothing else.
+        case (.deck, _),
+             (.stage, .trackpad) where externalDisplayMode == .externalOnly:
+            // The deck always has a trackpad. The stage shares it when the monitor has the picture.
             interact(relative: true) { context in
                 var interpreter: any GestureInterpreter = deckTrackpad
                 defer { deckTrackpad = interpreter as? TrackpadInterpreter ?? deckTrackpad }
@@ -2192,8 +2188,7 @@ public final class SessionModel: Identifiable {
         preferences.inputPanel = inputPanelBeforeDocking ?? uiState.inputPanel
         if let dockedInputPanel { preferences.dockedInputPanel = dockedInputPanel }
         preferences.isFullScreen = uiState.isFullScreen
-        // Docking folds the strip away by itself; what is kept is what the user chose.
-        preferences.areControlsCollapsed = controlsCollapsedBeforeDocking ?? uiState.areControlsCollapsed
+        preferences.areControlsCollapsed = uiState.areControlsCollapsed
         preferences.accessoryPage = uiState.accessoryPage
         if uiState.zoomMode != .free { preferences.zoomMode = uiState.zoomMode }
         preferences.isAudioMuted = isAudioMuted

@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-12. Adapt session controls to the fold and full-screen desktop.
 
 import RemoteDesktopCore
 import RemoteDesktopInteraction
@@ -14,6 +15,7 @@ import MarionetteKit
 struct RemoteDisplayStage: View {
     let session: SessionModel
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.launchOptions) private var launchOptions
     @Environment(\.foldContext) private var fold
@@ -39,14 +41,24 @@ struct RemoteDisplayStage: View {
     }
 
     var body: some View {
+        VerticalBarEdgeReader { edge in
+            stage(barEdge: edge)
+        }
+    }
+
+    private func stage(barEdge: HorizontalEdge?) -> some View {
         GeometryReader { proxy in
             let insets = stageInsets(proxy)
+            let strip = ControlStripLayout(
+                insets: insets, barEdge: barEdge, session: session, docked: isDocked,
+                landscapeWidth: verticalSizeClass == .compact && fold.pose == .flat ? proxy.size.width : 0
+            )
             let metrics = Metrics(
                 size: CGSize(
                     width: proxy.size.width + insets.leading + insets.trailing,
                     height: proxy.size.height + insets.top + insets.bottom
                 ),
-                insets: ViewInsets(insets, layoutDirection: layoutDirection),
+                insets: ViewInsets(strip.fittedInsets, layoutDirection: layoutDirection),
                 scale: displayScale
             )
             ZStack {
@@ -72,35 +84,30 @@ struct RemoteDisplayStage: View {
             // frosted edge keeps the title and the bar's buttons legible over it.
             .overlay {
                 if !session.uiState.showsFullScreen {
-                    VerticalBarEdgeReader { edge in
-                        BarEdgeEffect(insets: insets, verticalBarEdge: edge)
-                    }
-                    .ignoresSafeArea(ignoredRegions, edges: ignoredEdges)
-                    .transition(.opacity)
+                    BarEdgeEffect(insets: insets, verticalBarEdge: barEdge)
+                        .ignoresSafeArea(ignoredRegions, edges: ignoredEdges)
+                        .transition(.opacity)
                 }
             }
             // Laid out against the whole screen, so the strip can sit just above whatever is at the
             // bottom: the keyboard, the deck, or nothing.
             .overlay(alignment: .bottom) {
-                VerticalBarEdgeReader { edge in
+                Group {
                     if session.uiState.isPasswordEntryPresented {
                         PasswordEntryBar(
                             session: session,
                             bottomInset: insets.bottom,
                             leadingInset: insets.leading,
                             trailingInset: insets.trailing,
-                            barEdge: edge
+                            barEdge: barEdge
                         )
-                    } else {
-                        ControlStrip(
-                            session: session,
-                            bottomInset: insets.bottom,
-                            leadingInset: insets.leading,
-                            trailingInset: insets.trailing,
-                            barEdge: edge
-                        )
+                    } else if !isDocked {
+                        ControlStrip(session: session, placement: strip)
                     }
                 }
+                // A row with an intrinsic height otherwise stops at the safe-area edge, even
+                // with ignoresSafeArea, effectively adding the home indicator's inset twice.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .ignoresSafeArea(ignoredRegions, edges: ignoredEdges)
             }
             .onChange(of: metrics, initial: true) { _, new in

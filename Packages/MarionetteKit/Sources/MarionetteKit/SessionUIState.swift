@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12. Adapt session controls to the fold and full-screen desktop.
 
 public import Foundation
 import Observation
@@ -272,7 +273,7 @@ public final class SessionUIState {
     /// full screen, at the window's size; that is not the user's choice and is not kept.
     public internal(set) var isWindowed = false
     /// Whether the remote display fills its window now, with no title bar.
-    public var showsFullScreen: Bool { isWindowed || isFullScreen }
+    public var showsFullScreen: Bool { isDeckDocked || isWindowed || isFullScreen }
     /// The control strip is folded into its handle.
     public internal(set) var areControlsCollapsed: Bool
     /// The handle of a collapsed control strip is showing. It goes away by itself after a while and

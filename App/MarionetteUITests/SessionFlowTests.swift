@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-12. Test the laptop deck and session controls.
 
 import UIKit
 import XCTest
@@ -633,39 +634,65 @@ final class SessionFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testFoldedLikeALaptopTheLowerPaneFollowsTheKeyboardControl() {
+    func testFoldedLikeALaptopTheKeysAndTrackpadShareTheLowerPane() {
         let app = XCUIApplication.marionette(autoConnect: true, extra: ["-MarionetteFoldOverride", "docked"])
-        app.remoteDisplay.waitToExist()
         XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))
-        // Docked, the strip folds itself away, and nothing at the bottom becomes the Mac keyboard.
-        app.buttons["expand-controls"].waitToExist()
+        let controls = app.buttons["more-menu"].waitToExist()
+        let keyboard = app.element("mac-keyboard").waitToExist()
+        let trackpad = app.element("deck-trackpad").waitToExist()
+        let expand = app.buttons["expand-trackpad"].waitToExist()
+        let keys = app.buttons["show-mac-keyboard"].waitToExist()
         XCTAssertFalse(app.buttons["collapse-controls"].exists)
-        app.element("mac-keyboard").waitToExist()
-        app.showControls()
-        let panel = app.buttons["input-panel"].waitToExist()
-        XCTAssertEqual(panel.value as? String, "Mac Keyboard")
-        // The pointer control is about the picture alone.
+        XCTAssertFalse(app.buttons["expand-controls"].exists)
+        XCTAssertFalse(app.buttons["enter-full-screen"].exists)
+        XCTAssertTrue(keys.isSelected)
+        XCTAssertLessThanOrEqual(app.remoteDisplay.frame.maxY, controls.frame.minY)
+        XCTAssertLessThanOrEqual(controls.frame.maxY, keyboard.frame.minY)
+        XCTAssertLessThanOrEqual(keyboard.frame.maxY, trackpad.frame.minY)
+        let smallPad = trackpad.frame
+        app.element("mac-key-a").tap()
+        trackpad.tap()
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "typed “a”"))
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "1 clicks"))
+
         app.buttons["toggle-input-mode"].tap()
         XCTAssertTrue(app.waitForRemoteDisplay(containing: "trackpad mode"))
-        XCTAssertTrue(app.element("mac-keyboard").exists)
-        panel.tap()
+        XCTAssertTrue(keyboard.exists)
+        expand.tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(expand.isSelected)
+        XCTAssertGreaterThan(trackpad.frame.height, smallPad.height)
+        XCTAssertLessThanOrEqual(controls.frame.maxY, trackpad.frame.minY)
+        keys.tap()
+        keyboard.waitToExist()
+        XCTAssertTrue(keys.isSelected)
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "1 clicks"))
+    }
+
+    @MainActor
+    func testTheFoldedConnectionMenuStillWarnsAboutPlainVNC() {
+        let app = XCUIApplication.marionette(scenario: "vnc", autoConnect: true, extra: ["-MarionetteFoldOverride", "docked"])
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "Not Secure", timeout: 30))
+        let connection = app.buttons["connection-menu"].waitToExist()
+        XCTAssertTrue((connection.value as? String ?? "").contains("Not Secure"))
+    }
+
+    @MainActor
+    func testDesktopOnlyClearsTheInputDeckAndRestoresControlsOnDemand() {
+        let app = XCUIApplication.marionette(autoConnect: true)
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))
+        app.buttons["more-menu"].waitToExist().tap()
+        app.buttons["open-mac-keyboard"].waitToExist().tap()
+        app.element("mac-key-a").waitToExist()
+        app.buttons["more-menu"].tap()
+        app.buttons["desktop-only"].waitToExist().tap()
         XCTAssertTrue(app.element("mac-keyboard").waitForNonExistence(timeout: 5))
-        app.element("deck-trackpad").waitToExist()
-        // The trackpad's own button brings the keys back, as the keyboard control does.
-        app.buttons["show-mac-keyboard"].waitToExist().tap()
-        app.element("mac-keyboard").waitToExist()
-        XCTAssertEqual(panel.value as? String, "Mac Keyboard")
-        XCTAssertFalse(app.buttons["show-mac-keyboard"].exists)
-        panel.tap()
-        XCTAssertTrue(app.element("mac-keyboard").waitForNonExistence(timeout: 5))
-        // A long press lists all four; the two the pane cannot hold cannot be chosen.
-        panel.press(forDuration: 1.0)
-        let system = app.buttons["System Keyboard"].firstMatch.waitToExist()
-        XCTAssertFalse(system.isEnabled)
-        XCTAssertFalse(app.buttons["Hidden"].firstMatch.isEnabled)
-        XCTAssertTrue(app.buttons["Mac Keyboard"].firstMatch.isEnabled)
-        app.buttons["Mac Keyboard"].firstMatch.tap()
-        app.element("mac-keyboard").waitToExist()
+        XCTAssertTrue(app.buttons["more-menu"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["enter-full-screen"].exists)
+        XCTAssertTrue(app.remoteDisplay.exists)
+        app.showControls()
+        XCTAssertEqual(app.buttons["input-panel"].waitToExist().value as? String, "Hidden")
+        app.exitFullScreen()
     }
 
     /// On its side an iPhone's deck is short and wide, and gives a column beside the keys to the

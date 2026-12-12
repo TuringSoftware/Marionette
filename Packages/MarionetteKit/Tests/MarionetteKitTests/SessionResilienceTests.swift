@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12. Test local fitting without a remote resize.
 
 import Foundation
 import RemoteDesktopCore
@@ -229,6 +230,29 @@ import Testing
         let sent = mac.requestedDisplays.dropFirst(asked).compactMap(\.first?.pointSize)
         #expect(sent.map { $0.width > $0.height } == [false, true])
         try await waitUntil { (model.selectedDisplay?.pixelSize.width ?? 0) > (model.selectedDisplay?.pixelSize.height ?? 0) && !model.isDisplayReconfiguring }
+        model.disconnect()
+    }
+
+    @Test func movingTheControlsChangesTheLocalFitWithoutResizingTheVirtualDisplay() async throws {
+        var fixture = try Fixture()
+        fixture.computer.display = .fitToDevice
+        let model = fixture.makeModel()
+        let pane = CGSize(width: 951, height: 669)
+        model.stageLayoutChanged(size: pane, safeArea: .zero, deviceScale: 3)
+        model.start()
+        try await waitUntil { model.phase == .connected && model.selectedDisplay?.kind == .virtual && !model.isDisplayReconfiguring }
+        let mac = try #require(fixture.backend.sessions.last)
+        let asked = mac.requestedDisplays.count
+        let before = model.uiState.viewport.contentFrame
+        model.stageLayoutChanged(size: pane, safeArea: .init(bottom: 325), deviceScale: 3)
+        await model.waitUntilPaneIsSizedFor(answered: true)
+        #expect(model.uiState.viewport.contentFrame.height < before.height)
+        #expect(mac.requestedDisplays.count == asked)
+        model.showDesktopOnly()
+        model.stageLayoutChanged(size: pane, safeArea: .zero, deviceScale: 3)
+        await model.waitUntilPaneIsSizedFor(answered: true)
+        #expect(model.uiState.viewport.contentFrame == before)
+        #expect(mac.requestedDisplays.count == asked)
         model.disconnect()
     }
 
