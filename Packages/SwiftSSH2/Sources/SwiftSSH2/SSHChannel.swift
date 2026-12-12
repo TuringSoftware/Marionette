@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import CLibSSH2
 public import Foundation
@@ -37,7 +38,7 @@ public final class SSHChannel: SSHTransport, @unchecked Sendable {
         return try await session.perform(abandonable: true) { session -> Step<Data?> in
             guard session.pointer != nil else { return .failed(.disconnected) }
             var buffer = [CChar](repeating: 0, count: max(1, min(maxLength, 1 << 16)))
-            let count = marionette_ssh2_channel_read(channel.raw, stream, &buffer, buffer.count)
+            let count = stagehand_ssh2_channel_read(channel.raw, stream, &buffer, buffer.count)
             if count > 0 {
                 return .done(buffer.withUnsafeBytes { Data($0.prefix(count)) })
             }
@@ -80,7 +81,7 @@ public final class SSHChannel: SSHTransport, @unchecked Sendable {
                 // Do not outrun the link: wait for what is queued to drain.
                 if session.isOutboundCongested { return .again }
                 let written = data.withUnsafeBytes { bytes in
-                    marionette_ssh2_channel_write(
+                    stagehand_ssh2_channel_write(
                         channel.raw,
                         bytes.bindMemory(to: CChar.self).baseAddress! + progress.offset,
                         bytes.count - progress.offset

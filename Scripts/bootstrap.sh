@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified 2026-12-12 for Stagehand.
 #
 # Everything a fresh clone needs before it builds: the pinned third-party sources (git submodules
 # at upstream release tags, see .gitmodules), OpenSSL built for each platform, and the Xcode project.
@@ -35,4 +36,4 @@ Scripts/build-deps.sh
 
 echo "==> Making the Xcode project"
 xcodegen generate --quiet
-echo "==> Done. Next: Scripts/test.sh, or open Marionette.xcodeproj"
+echo "==> Done. Next: Scripts/test.sh, or open Stagehand.xcodeproj"

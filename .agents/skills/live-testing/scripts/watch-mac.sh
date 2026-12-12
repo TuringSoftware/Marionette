@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified 2026-12-12 for Stagehand.
 #
 # Watches the test Mac's Screen Sharing daemon while a run is under way, and stops the run the moment
 # the daemon hangs, so that nobody waits on a run that can no longer pass. Checks every 20 s while the
@@ -9,7 +10,7 @@
 #
 #   Scripts/with-test-host.sh [--profile NAME] .agents/skills/live-testing/scripts/watch-mac.sh <pid>
 set -uo pipefail
-: "${MARIONETTE_MAC_SHELL:?run this through Scripts/with-test-host.sh}"
+: "${STAGEHAND_MAC_SHELL:?run this through Scripts/with-test-host.sh}"
 pid="${1:?the process id of the run to watch}"
 health="$(dirname "$0")/mac-health.sh"
 

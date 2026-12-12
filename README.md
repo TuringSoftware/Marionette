@@ -1,15 +1,14 @@
-# Marionette
+# Stagehand — Remote Desktop
 
 <p align="center">
-  <img src="Docs/images/icon.png" width="128" alt="Marionette app icon">
+  <img src="Docs/images/icon.png" width="128" alt="Stagehand app icon">
 </p>
 
-This independent fork of [Turing Software’s Marionette](https://github.com/TuringSoftware/Marionette)
-adapts the session controls for iPhone Duo. It preserves the upstream history and licences.
-The changes to the laptop layout and full-screen controls began on 12 December 2026.
+Control your Mac from an iPhone, iPhone Duo or iPad. Fold the Duo like a laptop to put a
+keyboard and trackpad under the Mac display. Open it flat for a full-screen desktop.
 
-Marionette connects to the Screen Sharing server built into macOS, including High Performance
-mode, and to VNC servers. It runs on iPhone, iPad and iPhone Duo.
+Stagehand works with the Screen Sharing server built into macOS, including High Performance
+mode, and with VNC servers.
 
 <p align="center">
   <img src="Docs/images/laptop-controls.jpg" width="32%"
@@ -57,19 +56,25 @@ mode, and to VNC servers. It runs on iPhone, iPad and iPhone Duo.
 - **Resilience.** Falls back from High Performance to Standard on a poor network and reconnects after
   interruptions.
 
+## Installing alongside Marionette
+
+Stagehand has its own app identifier (`app.stagehand.remotedesktop`), storage and Keychain
+service. Add your computers in Stagehand to get started. Your existing Marionette library,
+passwords and SSH keys stay in that app.
+
 ## Building
 
 Needs a Mac with Xcode 27.1 or later (with the iOS platform) and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 (`brew install xcodegen`). The app runs on iOS and iPadOS 26 or later.
 
 ```
-git clone <repository> && cd <repository>
+git clone <repository> Stagehand && cd Stagehand
 Scripts/bootstrap.sh          # fetches the pinned dependencies, builds OpenSSL (about ten minutes), makes the Xcode project
-open Marionette.xcodeproj     # choose your team under Signing & Capabilities, then run the Marionette scheme
+open Stagehand.xcodeproj      # choose your team under Signing & Capabilities, then run the Stagehand scheme
 ```
 
 The Xcode project is generated from `project.yml` and is not checked in; run `xcodegen generate` after
-changing that file or adding, moving or removing a source file. To sign from the command line, pass `MARIONETTE_PROVISIONING_PROFILE=<uuid>` to
+changing that file or adding, moving or removing a source file. To sign from the command line, pass `STAGEHAND_PROVISIONING_PROFILE=<uuid>` to
 `xcodebuild` in place of `PROVISIONING_PROFILE`.
 
 On the Mac you connect to, turn on **Screen Sharing** (System Settings › General › Sharing). Turn on
@@ -78,7 +83,7 @@ On the Mac you connect to, turn on **Screen Sharing** (System Settings › Gener
 ## Documentation
 
 - [Architecture](Docs/architecture.md): the layers, the packages and the decisions behind them.
-- [Testing](Docs/testing.md): unit, UI, screenshot and live tests, `marionettectl`, continuous
+- [Testing](Docs/testing.md): unit, UI, screenshot and live tests, `stagehandctl`, continuous
   integration and releases.
 - [Test machines](Docs/test-machines.md): setting up the Macs and VNC servers the live tests use.
 - [App Store assets](Docs/app-store-assets.md): making the screenshots, promo images, product page
@@ -90,9 +95,13 @@ On the Mac you connect to, turn on **Screen Sharing** (System Settings › Gener
 
 ## Licence
 
-Copyright © 2026 Turing Software, LLC.
+Stagehand is an independent fork of [Turing Software’s Marionette](https://github.com/TuringSoftware/Marionette).
+It preserves the original history and licences. Changes since 12 December 2026 include the
+laptop controls, Desktop Only mode and the Stagehand name and artwork.
 
-Marionette as a whole is licensed under the [GNU General Public License, version 3 or later](LICENSE),
+Marionette copyright © 2026 Turing Software, LLC. Stagehand changes © 2026 Stagehand contributors.
+
+Stagehand as a whole is licensed under the [GNU General Public License, version 3 or later](LICENSE),
 because it links LibVNCClient (GPL-2.0-or-later). Source that contains no GPL code, which includes
 every package under `Packages/` except `SwiftVNCClient`, is licensed under the
 [Apache License 2.0](LICENSE-APACHE). Each source file states its licence in an SPDX header.

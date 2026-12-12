@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import CoreGraphics
 import Foundation
@@ -140,7 +141,7 @@ struct DisplayCompositionTests {
         renderer.submit(try makeFrame(width: 64, height: 64) { _, _ in .red })
         renderer.waitUntilIdle()
         let path = try #require(renderer.texturePath)
-        print("Marionette-TEXTURE-PATH: \(path)")
+        print("Stagehand-TEXTURE-PATH: \(path)")
         #expect(path == .zeroCopy)
         let size = await MainActor.run { renderer.layer.drawableSize }
         #expect(size == CGSize(width: 100, height: 100))
@@ -185,7 +186,7 @@ struct DisplayCompositionTests {
             renderer.waitUntilIdle()
         }
         let elapsed = ContinuousClock.now - started
-        print("Marionette-DETACHED-DRAWS: 40 draws in \(elapsed)")
+        print("Stagehand-DETACHED-DRAWS: 40 draws in \(elapsed)")
         #expect(elapsed < .seconds(3))
         #expect(try render(renderer)[50, 50] == RGB(UInt8(39 * 6), 0, 0))
     }

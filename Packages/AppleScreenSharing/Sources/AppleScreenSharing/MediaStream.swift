@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 public import ARDProtocol
 public import Foundation
@@ -314,8 +315,8 @@ public final class MediaStreamReceiver: Sendable {
         }
         state = Mutex(State(audio: audio, video: video))
         self.handler = handler
-        audioInbox = Inbox(label: "llc.turing.marionette.media.sound")
-        videoInboxes = video.indices.map { Inbox(label: "llc.turing.marionette.media.picture.\($0)") }
+        audioInbox = Inbox(label: "app.stagehand.remotedesktop.media.sound")
+        videoInboxes = video.indices.map { Inbox(label: "app.stagehand.remotedesktop.media.picture.\($0)") }
     }
 
     deinit {
@@ -339,7 +340,7 @@ public final class MediaStreamReceiver: Sendable {
         }
         // A timer of its own rather than a task: the Mac's rate control and every repair depend on
         // these reports going out on time, whatever else the process's tasks are busy with.
-        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "llc.turing.marionette.media-reports", qos: .userInteractive))
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "app.stagehand.remotedesktop.media-reports", qos: .userInteractive))
         let tick = Mutex(0)
         timer.setEventHandler { [weak self] in
             let current = tick.withLock { value -> Int in

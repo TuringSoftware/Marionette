@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import Foundation
 import RemoteDesktopCore
@@ -50,7 +51,7 @@ import Testing
         ])
 
         // The files follow through file transfer, to the folder the machine named.
-        let local = FileManager.default.temporaryDirectory.appending(path: "marionette-drag-\(UUID().uuidString)/Report.pdf")
+        let local = FileManager.default.temporaryDirectory.appending(path: "stagehand-drag-\(UUID().uuidString)/Report.pdf")
         try FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: local.deletingLastPathComponent()) }
         try Data("report".utf8).write(to: local)
@@ -165,7 +166,7 @@ import Testing
 
         // The files are fetched like any other, by the paths the drag named.
         let files = try #require(session.capabilities.fileTransfer.value)
-        let local = FileManager.default.temporaryDirectory.appending(path: "marionette-drag-\(UUID().uuidString)")
+        let local = FileManager.default.temporaryDirectory.appending(path: "stagehand-drag-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: local) }
         for try await _ in files.download("/Users/demo/Documents/Readme.txt", to: local) {}
         #expect(try String(contentsOf: local, encoding: .utf8) == "Hello from the demo Mac.\n")
@@ -223,7 +224,7 @@ import Testing
     @Test func aFolderIsUploadedWithEverythingInIt() async throws {
         let session = try await connect()
         let files = try #require(session.capabilities.fileTransfer.value)
-        let root = FileManager.default.temporaryDirectory.appending(path: "marionette-drag-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appending(path: "stagehand-drag-\(UUID().uuidString)")
         let folder = root.appending(path: "Trip")
         try FileManager.default.createDirectory(at: folder.appending(path: "Day 1"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

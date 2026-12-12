@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 /// How pixels travel from the remote machine.
 public enum SessionMode: String, Sendable, Hashable, Codable, CaseIterable {
@@ -164,7 +165,7 @@ public struct SessionOptions: Sendable, Hashable {
         controlMode: ControlMode = .control,
         wantsAudio: Bool = true,
         wantsClipboard: Bool = true,
-        clientName: String = "Marionette",
+        clientName: String = "Stagehand",
         requiresServerAuthentication: Bool = false,
         requiresEncryption: Bool = false,
         wantsHDR: Bool = false

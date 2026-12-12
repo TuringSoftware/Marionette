@@ -1,9 +1,10 @@
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified 2026-12-12 for Stagehand.
 #
 # Builds an unsigned archive of the app and runs the packages' tests on every push to a branch. A
 # release tag marks a commit that has already been built, so pushing one starts nothing. The
-# archive is uploaded as the artifact "Marionette.xcarchive" (a zip, which keeps the bundle's
+# archive is uploaded as the artifact "Stagehand.xcarchive" (a zip, which keeps the bundle's
 # symlinks); Scripts/sign-archive.sh signs it for a device or for App Store Connect.
 name: Build
 
@@ -84,14 +85,14 @@ jobs:
           cas="$RUNNER_TEMP/compilation-cache"
           if [[ -d "$cas" && "$(du -sm "$cas" | cut -f1)" -gt 2048 ]]; then rm -rf "$cas"; fi
           # Compilation caching is keyed on content, so it hits on a fresh checkout where DerivedData would not.
-          xcodebuild archive -project Marionette.xcodeproj -scheme Marionette -configuration Release \
-              -destination generic/platform=iOS -archivePath build/Marionette.xcarchive -derivedDataPath DerivedData \
+          xcodebuild archive -project Stagehand.xcodeproj -scheme Stagehand -configuration Release \
+              -destination generic/platform=iOS -archivePath build/Stagehand.xcarchive -derivedDataPath DerivedData \
               CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
               COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$cas" \
               -quiet
-          ditto -c -k --keepParent build/Marionette.xcarchive build/Marionette.xcarchive.zip
-          plist=build/Marionette.xcarchive/Info.plist
-          echo "Marionette $(plutil -extract ApplicationProperties.CFBundleShortVersionString raw "$plist") ($(plutil -extract ApplicationProperties.CFBundleVersion raw "$plist")), unsigned" >> "$GITHUB_STEP_SUMMARY"
+          ditto -c -k --keepParent build/Stagehand.xcarchive build/Stagehand.xcarchive.zip
+          plist=build/Stagehand.xcarchive/Info.plist
+          echo "Stagehand $(plutil -extract ApplicationProperties.CFBundleShortVersionString raw "$plist") ($(plutil -extract ApplicationProperties.CFBundleVersion raw "$plist")), unsigned" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save the compilation cache
         if: env.SAVE_CACHES == 'true'
@@ -102,8 +103,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Marionette.xcarchive
-          path: build/Marionette.xcarchive.zip
+          name: Stagehand.xcarchive
+          path: build/Stagehand.xcarchive.zip
           retention-days: 30
           # Already compressed.
           compression-level: 0

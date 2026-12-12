@@ -28,7 +28,7 @@ Mac:
 ### A second account, for session select
 
 Session-select tests log in as someone other than the person at the Mac's screen
-(`MARIONETTE_TEST_USER2`, `MARIONETTE_TEST_PASSWORD2`).
+(`STAGEHAND_TEST_USER2`, `STAGEHAND_TEST_PASSWORD2`).
 
 - Create a second standard account and let it use Screen Sharing:
   `sudo dseditgroup -o edit -a <account> -t user com.apple.access_screensharing`. Without this its
@@ -51,8 +51,8 @@ hold exactly:
 
 That puts `wfh-drag-test.txt` third in the column on the right. On a 2048 × 1536 pixel display it is
 93.5 % across and 38.1 % down, and `dnd` is 9.3 % down. On another display, take a picture with
-`marionettectl screenshot` and pass the positions in `MARIONETTE_DRAG_POSITION` and
-`MARIONETTE_DROP_FOLDER_POSITION`; the package test
+`stagehandctl screenshot` and pass the positions in `STAGEHAND_DRAG_POSITION` and
+`STAGEHAND_DROP_FOLDER_POSITION`; the package test
 `aFileDraggedOnTheMacIsTakenOverAndFetched` has the position in its source.
 
 A stray file on the desktop shifts the column and fails these tests. Check the desktop before blaming
@@ -70,7 +70,7 @@ the code.
 
 The Screen Sharing daemon of macOS 15.6 can hang for good: it logs "SRP invalid step" in a loop and
 uses a full core, and no viewer can log in. A viewer that sends the SRP login type and message 1
-apart, and has them arrive together, causes it (see the protocol reference's SRP login); Marionette
+apart, and has them arrive together, causes it (see the protocol reference's SRP login); Stagehand
 sends them in one write, but an experimental client can still trigger it. Restart the service at the
 Mac:
 
@@ -83,7 +83,7 @@ it too.
 
 ## A VNC server that is not a Mac
 
-`MARIONETTE_TEST_VNC_ADDRESS` (`host:port`) and `MARIONETTE_TEST_VNC_PASSWORD` name one. On Ubuntu:
+`STAGEHAND_TEST_VNC_ADDRESS` (`host:port`) and `STAGEHAND_TEST_VNC_PASSWORD` name one. On Ubuntu:
 
 ```
 sudo apt install tigervnc-standalone-server tigervnc-tools xterm
@@ -103,5 +103,5 @@ Two more servers are worth a look after changing the VNC back end:
 - **[wayshare](https://github.com/wesleygrimes/wayshare)** speaks Apple's protocol from Linux. Build
   it with `cargo build --release`, add a user as its README describes, and run
   `./target/release/wayshare --test-pattern --no-mdns --no-rdp --stream-encryption --listen 0.0.0.0:5900`.
-  Without `--stream-encryption` it does not encrypt the session and Marionette refuses it. How it
+  Without `--stream-encryption` it does not encrypt the session and Stagehand refuses it. How it
   differs from a Mac is in the [protocol reference](protocol/apple-screen-sharing.md#servers-that-are-not-macs-wayshare).

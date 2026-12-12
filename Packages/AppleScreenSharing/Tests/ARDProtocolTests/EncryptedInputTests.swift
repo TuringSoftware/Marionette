@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import ARDProtocol
 import ARDTestSupport
@@ -7,7 +8,7 @@ import Foundation
 import Testing
 
 /// The blocks inside `EncryptedInputEvent` messages, against two that Screen Sharing.app sent to
-/// macOS 27.0.1 (decrypted with the session's record key by `marionettectl proxy`).
+/// macOS 27.0.1 (decrypted with the session's record key by `stagehandctl proxy`).
 @Suite struct EncryptedInputEventTests {
     /// A press of the left button at (1914, 140), 159,218 µs after the event before it.
     static let recordedPointer = Data(hex: "00 00 00 00 00 00 00 02 6d f2 ff 01 07 7a 00 8c")

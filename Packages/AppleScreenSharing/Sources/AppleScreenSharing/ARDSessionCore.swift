@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import ARDCrypto
 import ARDProtocol
@@ -94,7 +95,7 @@ struct SessionTiming: Sendable {
     /// than asked for a keyframe: its numbering has moved on too far to follow.
     var resumeRestartThreshold: Duration = .seconds(1)
     /// Whether keys and pointer events go as `EncryptedInputEvent` messages when the Mac takes
-    /// them, as Screen Sharing.app sends them. Off only for protocol experiments (`marionettectl`).
+    /// them, as Screen Sharing.app sends them. Off only for protocol experiments (`stagehandctl`).
     var encryptsInput = true
     /// Standard mode says it shows every display, as Screen Sharing.app does. Off only for experiments.
     var saysEveryDisplay = true
@@ -374,7 +375,7 @@ final class ARDSessionCore: Sendable, InputSink {
     private let audioDecoder = Mutex<AudioDecoding>(AudioDecoding())
     /// Where a decoder that failed is rebuilt: never on the VideoToolbox thread that reported the
     /// failure, since rebuilding waits for that thread's pictures to finish.
-    private let decoderRecovery = DispatchQueue(label: "llc.turing.marionette.decoder-recovery", qos: .userInitiated)
+    private let decoderRecovery = DispatchQueue(label: "app.stagehand.remotedesktop.decoder-recovery", qos: .userInitiated)
 
     init(
         connection: ARDConnection, transport: any TransportProvider, serverInit: ServerInit, mode: SessionMode, options: SessionOptions,

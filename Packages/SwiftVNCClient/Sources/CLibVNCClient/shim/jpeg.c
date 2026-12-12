@@ -38,10 +38,10 @@ int tjDecompress(tjhandle handle, unsigned char *jpegBuf, unsigned long jpegSize
         snprintf(jpeg_error, sizeof(jpeg_error), "unsupported pixel layout (%d bytes, flags %d)", pixelSize, flags);
         return -1;
     }
-    return marionette_vnc_decode_jpeg(jpegBuf, jpegSize, dstBuf, width, height, pitch, (flags & TJ_BGR) != 0) ? 0 : -1;
+    return stagehand_vnc_decode_jpeg(jpegBuf, jpegSize, dstBuf, width, height, pitch, (flags & TJ_BGR) != 0) ? 0 : -1;
 }
 
-int marionette_vnc_decode_jpeg(const uint8_t *jpeg, unsigned long length, uint8_t *pixels, int width, int height, int bytes_per_row, int blue_first) {
+int stagehand_vnc_decode_jpeg(const uint8_t *jpeg, unsigned long length, uint8_t *pixels, int width, int height, int bytes_per_row, int blue_first) {
     jpeg_error[0] = '\0';
     if (!jpeg || !pixels || width <= 0 || height <= 0 || bytes_per_row < width * 4) {
         snprintf(jpeg_error, sizeof(jpeg_error), "bad arguments");

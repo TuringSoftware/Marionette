@@ -1,8 +1,8 @@
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: GPL-3.0-or-later
-name: Marionette
+name: Stagehand
 options:
-  bundleIdPrefix: llc.turing
+  bundleIdPrefix: app.stagehand
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -23,8 +23,8 @@ settings:
     # build is Apple silicon only.
     "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 packages:
-  MarionetteKit:
-    path: Packages/MarionetteKit
+  StagehandKit:
+    path: Packages/StagehandKit
   RemoteDesktopCore:
     path: Packages/RemoteDesktopCore
   RemoteDesktopInteraction:
@@ -32,29 +32,29 @@ packages:
   RemoteDesktopMedia:
     path: Packages/RemoteDesktopMedia
 targets:
-  Marionette:
+  Stagehand:
     type: application
     platform: iOS
     sources:
-      - path: App/Marionette
+      - path: App/Stagehand
       - path: NOTICE
         buildPhase: resources
     dependencies:
-      - package: MarionetteKit
+      - package: StagehandKit
       - package: RemoteDesktopCore
         product: RemoteDesktopCore
       - package: RemoteDesktopInteraction
       - package: RemoteDesktopMedia
         product: RemoteDesktopRender
     info:
-      path: App/Marionette/Info.plist
+      path: App/Stagehand/Info.plist
       properties:
-        CFBundleDisplayName: Marionette
+        CFBundleDisplayName: Stagehand
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSHumanReadableCopyright: "Copyright © 2026 Turing Software, LLC"
-        NSLocalNetworkUsageDescription: "Marionette uses the local network to find computers near you and to connect to them."
-        NSFaceIDUsageDescription: "Marionette uses Face ID to unlock the passwords and SSH keys you protect with it."
+        NSHumanReadableCopyright: "Stagehand © 2026 Stagehand contributors. Marionette © 2026 Turing Software, LLC."
+        NSLocalNetworkUsageDescription: "Stagehand uses the local network to find computers near you and to connect to them."
+        NSFaceIDUsageDescription: "Stagehand uses Face ID to unlock the passwords and SSH keys you protect with it."
         NSBonjourServices:
           - _rfb._tcp
           - _ssh._tcp
@@ -77,37 +77,37 @@ targets:
           - UIInterfaceOrientationLandscapeRight
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: llc.turing.Marionette
-        PRODUCT_NAME: Marionette
+        PRODUCT_BUNDLE_IDENTIFIER: app.stagehand.remotedesktop
+        PRODUCT_NAME: Stagehand
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # A PROVISIONING_PROFILE passed to xcodebuild would also be applied to the packages' resource
-        # bundles, which take none, so command-line builds pass MARIONETTE_PROVISIONING_PROFILE instead.
-        PROVISIONING_PROFILE: $(MARIONETTE_PROVISIONING_PROFILE)
+        # bundles, which take none, so command-line builds pass STAGEHAND_PROVISIONING_PROFILE instead.
+        PROVISIONING_PROFILE: $(STAGEHAND_PROVISIONING_PROFILE)
         ENABLE_USER_SCRIPT_SANDBOXING: YES
-  MarionetteUITests:
+  StagehandUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: App/MarionetteUITests
+      - path: App/StagehandUITests
     dependencies:
-      - target: Marionette
+      - target: Stagehand
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: llc.turing.Marionette.UITests
+        PRODUCT_BUNDLE_IDENTIFIER: app.stagehand.remotedesktop.UITests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: Marionette
+        TEST_TARGET_NAME: Stagehand
 schemes:
-  Marionette:
+  Stagehand:
     build:
       targets:
-        Marionette: all
-        MarionetteUITests: [test]
+        Stagehand: all
+        StagehandUITests: [test]
     run:
       config: Debug
       # The donation, served by Xcode in place of the App Store. The UI tests load the same file.
-      storeKitConfiguration: App/MarionetteUITests/Donations.storekit
+      storeKitConfiguration: App/StagehandUITests/Donations.storekit
     test:
       config: Debug
       targets:
-        - MarionetteUITests
+        - StagehandUITests

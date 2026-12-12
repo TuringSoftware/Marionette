@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import Foundation
 import Network
@@ -92,7 +93,7 @@ public final class TCPByteStream: ByteStream {
         let parameters = NWParameters(tls: nil, tcp: tcp)
         parameters.serviceClass = .responsiveData
         parameters.preferNoProxies = bypassingProxies
-        let queue = DispatchQueue(label: "llc.turing.Marionette.tcp")
+        let queue = DispatchQueue(label: "app.stagehand.remotedesktop.tcp")
         let connection = NWConnection(host: NWEndpoint.Host(endpoint.host), port: port, using: parameters)
         let attempt = ConnectAttempt()
 

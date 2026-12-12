@@ -1,6 +1,6 @@
 ---
 name: ui-review
-description: Change or review Marionette's user interface the way the project expects - design against Apple's guidelines and the Screen Sharing app, judge the result from simulator screenshots on iPhone, iPad and iPhone Duo in light and dark, and keep accessibility, wording and tests in step. Use it for any change to a screen, control, toolbar, menu, gesture or user-visible text, and when asked to review how the app looks.
+description: Change or review Stagehand's user interface the way the project expects - design against Apple's guidelines and the Screen Sharing app, judge the result from simulator screenshots on iPhone, iPad and iPhone Duo in light and dark, and keep accessibility, wording and tests in step. Use it for any change to a screen, control, toolbar, menu, gesture or user-visible text, and when asked to review how the app looks.
 ---
 
 # UI review
@@ -21,8 +21,8 @@ loop.
 
 ## Making the change
 
-- Views stay thin: behaviour goes into `MarionetteKit` with a unit test, and the view calls it.
-- A command in the session's control strip has a twin in the iPad menu bar (`MarionetteCommands`).
+- Views stay thin: behaviour goes into `StagehandKit` with a unit test, and the view calls it.
+- A command in the session's control strip has a twin in the iPad menu bar (`StagehandCommands`).
   Change both.
 - Lay out for the narrowest case first: an iPhone in portrait, a closed iPhone Duo, an iPad window
   beside another app, and the largest accessibility text size.
@@ -33,7 +33,7 @@ loop.
 
 Judge from screenshots of the real app on the simulated back end, never from the code.
 
-- `Scripts/screenshots.sh` takes the whole set; `MARIONETTE_SCREENSHOT_TESTS=testA,testB` limits it
+- `Scripts/screenshots.sh` takes the whole set; `STAGEHAND_SCREENSHOT_TESTS=testA,testB` limits it
   to the screens you changed, and an argument limits it to one device. See "UI tests and
   screenshots" in [Docs/testing.md](../../../Docs/testing.md).
 - For a state the screenshot tests do not reach, use a temporary UI test as the `run-app` skill

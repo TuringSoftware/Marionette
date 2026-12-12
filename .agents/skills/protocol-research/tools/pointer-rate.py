@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified 2026-12-12 for Stagehand.
 #
-# Reads one connection of a `marionettectl proxy` capture and prints the encodings the viewer asked
+# Reads one connection of a `stagehandctl proxy` capture and prints the encodings the viewer asked
 # for and how many pointer-position rectangles (encoding 0x44c) the Mac sent in each second.
 #
 #   pointer-rate.py <capture dir>/<NN>

@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping with Marionette. Start with the [README](README.md) to build the app and
+Thank you for helping with Stagehand. Start with the [README](README.md) to build the app and
 [Architecture](Docs/architecture.md) to find your way around.
 
 ## Submitting a pull request

@@ -10,10 +10,10 @@
 #   Scripts/ui-test.sh                          builds, then runs the suite on the iPhone and the iPad
 #   Scripts/ui-test.sh iphone                   only the iPhone ("ipad" only the iPad)
 #   Scripts/ui-test.sh --repeat 5               the whole matrix five times; any failure fails the run
-#   Scripts/ui-test.sh --no-build ipad -only-testing:MarionetteUITests/SessionFlowTests
+#   Scripts/ui-test.sh --no-build ipad -only-testing:StagehandUITests/SessionFlowTests
 #   Scripts/ui-test.sh --pause-vms              stops UTM's running virtual machines for the run
 #
-#   Scripts/ui-test.sh iphone -- -only-testing:MarionetteUITests/SupportTests -test-iterations 5
+#   Scripts/ui-test.sh iphone -- -only-testing:StagehandUITests/SupportTests -test-iterations 5
 #
 # Arguments that start with "-" and are not the script's own go to xcodebuild, and so does all that
 # follows "--". Results are kept in
@@ -23,8 +23,8 @@ cd "$(dirname "$0")/.."
 
 # key | simulator this script creates | device type | runtime
 MATRIX=(
-    "iphone|Marionette UI Tests iPhone|com.apple.CoreSimulator.SimDeviceType.iPhone-17|com.apple.CoreSimulator.SimRuntime.iOS-27-0"
-    "ipad|Marionette UI Tests iPad|com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB|com.apple.CoreSimulator.SimRuntime.iOS-27-0"
+    "iphone|Stagehand UI Tests iPhone|com.apple.CoreSimulator.SimDeviceType.iPhone-17|com.apple.CoreSimulator.SimRuntime.iOS-27-0"
+    "ipad|Stagehand UI Tests iPad|com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB|com.apple.CoreSimulator.SimRuntime.iOS-27-0"
 )
 DERIVED="DerivedData"
 RESULTS="Artifacts/ui-tests"
@@ -102,7 +102,7 @@ fresh_simulator() {
     echo "$udid"
 }
 
-lock="${TMPDIR:-/tmp}/marionette-ui-test.lock"
+lock="${TMPDIR:-/tmp}/stagehand-ui-test.lock"
 if ! mkdir "$lock" 2>/dev/null; then
     echo "error: another UI test run holds $lock; remove it if no run is going" >&2
     exit 1
@@ -176,7 +176,7 @@ fi
 
 # Other simulators, and virtual machines, take memory a simulator needs: once this Mac swaps, a
 # test's taps and waits stretch past its timeouts. They are someone's, so they are only named here.
-booted="$(xcrun simctl list devices booted | grep "(Booted)" | grep -vc "Marionette UI Tests" || true)"
+booted="$(xcrun simctl list devices booted | grep "(Booted)" | grep -vc "Stagehand UI Tests" || true)"
 if [[ "$booted" -gt 0 ]]; then
     echo "warning: $booted simulator(s) already booted; UI tests are reliable only with none" >&2
 fi
@@ -188,7 +188,7 @@ fi
 if [[ "$build" -eq 1 ]]; then
     if command -v xcodegen >/dev/null 2>&1; then xcodegen generate --quiet; fi
     echo "==> Building"
-    xcodebuild build-for-testing -project Marionette.xcodeproj -scheme Marionette \
+    xcodebuild build-for-testing -project Stagehand.xcodeproj -scheme Stagehand \
         -destination "generic/platform=iOS Simulator" -derivedDataPath "$DERIVED" -quiet
 fi
 
@@ -202,7 +202,7 @@ for ((run = 1; run <= repeat; run++)); do
             mkdir -p "$RESULTS/$key"
             bundle="$RESULTS/$key/$(date +%Y%m%d-%H%M%S).xcresult"
             echo "==> $name, run $run of $repeat ($bundle)"
-            xcodebuild test-without-building -project Marionette.xcodeproj -scheme Marionette \
+            xcodebuild test-without-building -project Stagehand.xcodeproj -scheme Stagehand \
                 -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$DERIVED" \
                 -resultBundlePath "$bundle" -parallel-testing-enabled NO -collect-test-diagnostics never \
                 ${passthrough[@]+"${passthrough[@]}"} 2>&1 \

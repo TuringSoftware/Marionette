@@ -2,11 +2,12 @@
 <!--
     Copyright © 2026 Turing Software, LLC
     SPDX-License-Identifier: Apache-2.0
+    Modified 2026-12-12 for Stagehand.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Marionette promo</title>
+<title>Stagehand promo</title>
 <link rel="stylesheet" href="style.css">
 <style>
     /* One unit is 1/886 of the width, so the layout is the same picture at every size. */
@@ -43,19 +44,19 @@
     // The feature list around a landscape session with the strip folded to its handle.
     const options = Store.parameters({ device: "iphone" });
     const features = [
-        "High Performance (HEVC) Screen Sharing",
-        "VNC with Adaptive Quality",
-        "SSH Tunnel",
-        "Shared Clipboard",
-        "Drag & Drop Files",
-        "HDR",
-        "External Display",
-        "Dynamic Resolution",
+        "High Performance Screen Sharing",
+        "VNC with adaptive quality",
+        "SSH tunnels",
+        "Shared clipboard",
+        "Drag and drop files",
+        "Mac keyboard and trackpad",
+        "External displays",
+        "Full-screen desktop",
     ];
     const fill = (id, items) => { document.getElementById(id).innerHTML = items.map(text => `<li>${text.replace("&", "&amp;")}</li>`).join(""); };
     fill("above", features.slice(0, 4));
     fill("below", features.slice(4));
-    document.getElementById("lockup").innerHTML = Store.iconSVG() + "<span>Marionette</span>";
+    document.getElementById("lockup").innerHTML = Store.iconSVG() + "<span>Stagehand</span>";
     document.getElementById("device").innerHTML = Store.frameSVG(options.device, { landscape: true, href: Store.capture(options.device, "session-landscape-chevron") });
 </script>
 </body>

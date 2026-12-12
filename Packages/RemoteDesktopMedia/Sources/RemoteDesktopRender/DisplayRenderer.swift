@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 public import CoreGraphics
 import Foundation
@@ -62,7 +63,7 @@ public final class DisplayRenderer: Sendable {
     }
 
     private let state = Mutex(State())
-    private let queue = DispatchQueue(label: "llc.turing.Marionette.render", qos: .userInteractive, autoreleaseFrequency: .workItem)
+    private let queue = DispatchQueue(label: "app.stagehand.remotedesktop.render", qos: .userInteractive, autoreleaseFrequency: .workItem)
     private let layerBox = LayerBox()
     private let coreBox: CoreBox?
 

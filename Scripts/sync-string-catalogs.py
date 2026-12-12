@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified 2026-12-12 for Stagehand.
 #
 # Brings each target's Localizable.xcstrings in line with the strings the compiler extracted from
 # its source, as Xcode does when it builds in the app: new strings are added, and strings no longer
 # in the source are removed unless they carry translations (those are listed instead).
 #
-#   xcodebuild build -project Marionette.xcodeproj -scheme Marionette \
+#   xcodebuild build -project Stagehand.xcodeproj -scheme Stagehand \
 #       -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData
 #   Scripts/sync-string-catalogs.py [derived data folder]
 import collections
@@ -25,8 +26,8 @@ catalogs = collections.defaultdict(dict)  # catalog path -> {key: comment}
 for extraction in extractions:
     data = json.load(open(extraction))
     parts = os.path.relpath(data["source"], root).split("/")
-    if parts[:2] == ["App", "Marionette"]:
-        catalog = "App/Marionette/Resources/Localizable.xcstrings"
+    if parts[:2] == ["App", "Stagehand"]:
+        catalog = "App/Stagehand/Resources/Localizable.xcstrings"
     elif parts[0] == "Packages" and len(parts) > 3 and parts[2] == "Sources":
         catalog = "/".join(parts[:4]) + "/Resources/Localizable.xcstrings"
     else:

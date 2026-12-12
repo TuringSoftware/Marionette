@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import CLibSSH2
 public import Foundation
@@ -89,7 +90,7 @@ public final class SFTPClient: @unchecked Sendable {
     /// The entries of a directory, without "." and "..".
     public func list(_ path: String) async throws -> [SFTPEntry] {
         let sftp = sftp
-        let handle = try await open { marionette_ssh2_sftp_opendir(sftp.raw, path) }
+        let handle = try await open { stagehand_ssh2_sftp_opendir(sftp.raw, path) }
         var entries: [SFTPEntry] = []
         do {
             while true {
@@ -97,7 +98,7 @@ public final class SFTPClient: @unchecked Sendable {
                     guard session.pointer != nil else { return .failed(.disconnected) }
                     var name = [CChar](repeating: 0, count: 1024)
                     var attributes = LIBSSH2_SFTP_ATTRIBUTES()
-                    let length = marionette_ssh2_sftp_readdir(handle.raw, &name, name.count - 1, &attributes)
+                    let length = stagehand_ssh2_sftp_readdir(handle.raw, &name, name.count - 1, &attributes)
                     if length == LIBSSH2_ERROR_EAGAIN { return .again }
                     if length == 0 { return .done(nil) }
                     if length < 0 { return .failed(failure(session)) }
@@ -120,7 +121,7 @@ public final class SFTPClient: @unchecked Sendable {
         return try await session.perform(abandonable: false) { [self] session -> Step<SFTPAttributes> in
             guard session.pointer != nil else { return .failed(.disconnected) }
             var attributes = LIBSSH2_SFTP_ATTRIBUTES()
-            let result = marionette_ssh2_sftp_stat(sftp.raw, path, &attributes)
+            let result = stagehand_ssh2_sftp_stat(sftp.raw, path, &attributes)
             if result == LIBSSH2_ERROR_EAGAIN { return .again }
             return result == 0 ? .done(SFTPAttributes(attributes)) : .failed(failure(session))
         }
@@ -132,7 +133,7 @@ public final class SFTPClient: @unchecked Sendable {
         return try await session.perform(abandonable: false) { [self] session -> Step<String> in
             guard session.pointer != nil else { return .failed(.disconnected) }
             var target = [CChar](repeating: 0, count: 4096)
-            let length = marionette_ssh2_sftp_realpath(sftp.raw, path, &target, UInt32(target.count - 1))
+            let length = stagehand_ssh2_sftp_realpath(sftp.raw, path, &target, UInt32(target.count - 1))
             if length == LIBSSH2_ERROR_EAGAIN { return .again }
             if length < 0 { return .failed(failure(session)) }
             return .done(target.withUnsafeBytes { String(decoding: $0.prefix(Int(length)), as: UTF8.self) })
@@ -141,22 +142,22 @@ public final class SFTPClient: @unchecked Sendable {
 
     public func makeDirectory(_ path: String, permissions: UInt16 = 0o755) async throws {
         let sftp = sftp
-        try await status { marionette_ssh2_sftp_mkdir(sftp.raw, path, Int(permissions)) }
+        try await status { stagehand_ssh2_sftp_mkdir(sftp.raw, path, Int(permissions)) }
     }
 
     public func removeDirectory(_ path: String) async throws {
         let sftp = sftp
-        try await status { marionette_ssh2_sftp_rmdir(sftp.raw, path) }
+        try await status { stagehand_ssh2_sftp_rmdir(sftp.raw, path) }
     }
 
     public func removeFile(_ path: String) async throws {
         let sftp = sftp
-        try await status { marionette_ssh2_sftp_unlink(sftp.raw, path) }
+        try await status { stagehand_ssh2_sftp_unlink(sftp.raw, path) }
     }
 
     public func rename(_ source: String, to destination: String) async throws {
         let sftp = sftp
-        try await status { marionette_ssh2_sftp_rename(sftp.raw, source, destination) }
+        try await status { stagehand_ssh2_sftp_rename(sftp.raw, source, destination) }
     }
 
     // MARK: Transfers
@@ -165,7 +166,7 @@ public final class SFTPClient: @unchecked Sendable {
     /// Cancelling the task stops the transfer and removes the partial local file.
     public func download(_ remotePath: String, to localFile: URL, progress: @Sendable (UInt64) -> Void = { _ in }) async throws {
         let sftp = sftp
-        let handle = try await open { marionette_ssh2_sftp_open(sftp.raw, remotePath, UInt(LIBSSH2_FXF_READ), 0) }
+        let handle = try await open { stagehand_ssh2_sftp_open(sftp.raw, remotePath, UInt(LIBSSH2_FXF_READ), 0) }
         var succeeded = false
         do {
             FileManager.default.createFile(atPath: localFile.path, contents: nil)
@@ -206,7 +207,7 @@ public final class SFTPClient: @unchecked Sendable {
         defer { try? input.close() }
         let sftp = sftp
         let flags = UInt(LIBSSH2_FXF_WRITE | LIBSSH2_FXF_CREAT | LIBSSH2_FXF_TRUNC)
-        let handle = try await open { marionette_ssh2_sftp_open(sftp.raw, remotePath, flags, Int(permissions)) }
+        let handle = try await open { stagehand_ssh2_sftp_open(sftp.raw, remotePath, flags, Int(permissions)) }
         do {
             var total: UInt64 = 0
             progress(0)

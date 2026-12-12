@@ -5,8 +5,9 @@ that adds account logins, an encrypted record layer, a video mode ("High Perform
 SRTP, a shared clipboard, file transfer, drag and drop, trackpad gestures, session select and curtain
 mode. Apple's viewer is Screen Sharing.app.
 
-This document describes the protocol as far as Marionette depends on it. Everything in it was
-checked against real Macs, except where an item says otherwise.
+This reference comes from [Marionette](https://github.com/TuringSoftware/Marionette).
+The original authors checked the protocol against real Macs except where noted. Examples
+use the current name of the command-line tool, `stagehandctl`.
 
 ## Sources and evidence
 
@@ -39,9 +40,9 @@ Where this document and a reference disagree, this document records what a Mac d
 Each statement rests on one or more of these. Unmarked statements were **observed**; the others are
 marked.
 
-- **Observed**: Marionette's own client (`marionettectl`) against a Mac, checked on the Mac's screen
+- **Observed**: Marionette’s client (now `stagehandctl`) against a Mac, checked on the Mac’s screen
   or with the Mac's own tools (`pbpaste`, Finder, `system_profiler`, files on disk).
-- **Captured**: Screen Sharing.app recorded through `marionettectl proxy`, a decrypting man in the
+- **Captured**: Screen Sharing.app recorded through `stagehandctl proxy`, a decrypting man in the
   middle (see [Tools](#tools)).
 - **Mac log**: the Mac's unified log, which names most protocol steps and every failure:
   `/usr/bin/log show --predicate 'process == "screensharingd" OR process == "ScreensharingAgent"'`;
@@ -972,7 +973,7 @@ A viewer that answers the Mac's `003.889` with `003.008` (LibVNCClient does) get
 
 ## Tools
 
-`marionettectl proxy <mac> --output DIR [--listen 55900]` stands in for the Mac on 127.0.0.1. Screen
+`stagehandctl proxy <mac> --output DIR [--listen 55900]` stands in for the Mac on 127.0.0.1. Screen
 Sharing.app logs in to it with type 30, which the proxy can read; the proxy logs in to the Mac with
 SRP under the same name and password, then relays everything, decrypting each direction with its own
 keys, re-encrypting for the other side and rewrapping `0x10` input events. Each connection gets
@@ -989,9 +990,9 @@ cannot verify the server, drops that first connection and connects again after C
 UniversalHID's report descriptor and reports come from Apple's own encoder: a small Swift program
 that declares `DigitizerReport`, `DigitizerContact` and `HIDReport` from the framework's exported
 symbols (each a `@frozen` struct around one `Data`) and calls them. The framework is private, so it
-links against a `.tbd` listing those symbols. `marionettectl session --script` has a `touch:` step
+links against a `.tbd` listing those symbols. `stagehandctl session --script` has a `touch:` step
 for the Mac's side.
 
-Other `marionettectl` commands that help: `probe` (what a Mac says about itself), `session --trace
+Other `stagehandctl` commands that help: `probe` (what a Mac says about itself), `session --trace
 --stats` (each set-up step and media event), `session --loss/--burst/--bandwidth/--delay` (seeded
 network impairment), `session --script` (scripted input, including raw messages) and `transfer`.

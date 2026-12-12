@@ -1,6 +1,6 @@
 ---
 name: project-review
-description: Review a finished Marionette change before it is submitted. Runs the harness's built-in code review at high effort, applies its fixes, checks the change against the project's coding guide and contribution rules, and fixes the commit attribution. Required by CONTRIBUTING.md for every AI-assisted pull request; use it when asked to review, prepare or submit a branch or pull request.
+description: Review a finished Stagehand change before it is submitted. Runs the harness's built-in code review at high effort, applies its fixes, checks the change against the project's coding guide and contribution rules, and fixes the commit attribution. Required by CONTRIBUTING.md for every AI-assisted pull request; use it when asked to review, prepare or submit a branch or pull request.
 ---
 
 # Project review

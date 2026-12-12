@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified 2026-12-12 for Stagehand.
 #
 # Makes the pictures for the App Store: screenshots, promo images, the product page header and the
 # search result image. Docs/app-store-assets.md describes the whole procedure. Everything is read
@@ -83,7 +84,7 @@ capture() {
             name="$(basename "$request" .request)"
             [[ "$name" == hold ]] && continue
             if [[ "$name" == activate ]]; then
-                if [[ -n "${MARIONETTE_MAC_SHELL:-}" ]]; then "$MARIONETTE_MAC_SHELL" "open -a TextEdit" >/dev/null 2>&1 || true; fi
+                if [[ -n "${STAGEHAND_MAC_SHELL:-}" ]]; then "$STAGEHAND_MAC_SHELL" "open -a TextEdit" >/dev/null 2>&1 || true; fi
             else
                 xcrun simctl io "$udid" screenshot ${display:+--display="$display"} "$folder/$name.png" >/dev/null 2>&1
                 echo "    captured $name"
@@ -102,12 +103,12 @@ capture() {
     [[ "$device" == ipad ]] && landscape=1
     local status
     set +e
-    env TEST_RUNNER_MARIONETTE_STORE_CAPTURES="$folder" TEST_RUNNER_MARIONETTE_STORE_THUMBNAILS="$PWD/$out/thumbnails" \
-        TEST_RUNNER_MARIONETTE_STORE_TURNS="$turns" TEST_RUNNER_MARIONETTE_STORE_LIBRARY_LANDSCAPE="$landscape" \
-        TEST_RUNNER_MARIONETTE_STORE_HOLD="${HOLD:-}" \
-        xcodebuild test-without-building -project Marionette.xcodeproj -scheme Marionette \
+    env TEST_RUNNER_STAGEHAND_STORE_CAPTURES="$folder" TEST_RUNNER_STAGEHAND_STORE_THUMBNAILS="$PWD/$out/thumbnails" \
+        TEST_RUNNER_STAGEHAND_STORE_TURNS="$turns" TEST_RUNNER_STAGEHAND_STORE_LIBRARY_LANDSCAPE="$landscape" \
+        TEST_RUNNER_STAGEHAND_STORE_HOLD="${HOLD:-}" \
+        xcodebuild test-without-building -project Stagehand.xcodeproj -scheme Stagehand \
         -destination "platform=iOS Simulator,id=$udid" -derivedDataPath DerivedData \
-        -only-testing:"MarionetteUITests/StoreScreenshots/$method" -parallel-testing-enabled NO -collect-test-diagnostics never 2>&1 \
+        -only-testing:"StagehandUITests/StoreScreenshots/$method" -parallel-testing-enabled NO -collect-test-diagnostics never 2>&1 \
         | grep --line-buffered -E "STORE |Test Case .* (passed|failed|skipped)|error:|\*\* TEST"
     status=${PIPESTATUS[0]}
     set -e
@@ -119,12 +120,12 @@ capture() {
 # The app's control strip sits where a Mac's Dock is, so the Dock is hidden; and a bare desktop gives
 # a session nothing to show, so a document is opened. What the Dock was set to is kept in a file on
 # the Mac until unstage puts it back.
-dock_note='Library/Caches/marionette-store-assets-dock'
+dock_note='Library/Caches/stagehand-store-assets-dock'
 
 stage() {
-    : "${MARIONETTE_MAC_SHELL:?run this through Scripts/with-test-host.sh}"
-    "$MARIONETTE_MAC_SHELL" "cat > ~/Documents/'$document'" < "$kit/$document"
-    "$MARIONETTE_MAC_SHELL" "
+    : "${STAGEHAND_MAC_SHELL:?run this through Scripts/with-test-host.sh}"
+    "$STAGEHAND_MAC_SHELL" "cat > ~/Documents/'$document'" < "$kit/$document"
+    "$STAGEHAND_MAC_SHELL" "
         [ -f ~/$dock_note ] || (defaults read com.apple.dock autohide 2>/dev/null || echo 0) > ~/$dock_note
         defaults write com.apple.dock autohide -bool true && killall Dock
         open -a TextEdit ~/Documents/'$document'"
@@ -132,8 +133,8 @@ stage() {
 }
 
 unstage() {
-    : "${MARIONETTE_MAC_SHELL:?run this through Scripts/with-test-host.sh}"
-    "$MARIONETTE_MAC_SHELL" "
+    : "${STAGEHAND_MAC_SHELL:?run this through Scripts/with-test-host.sh}"
+    "$STAGEHAND_MAC_SHELL" "
         killall TextEdit 2>/dev/null
         rm -f ~/Documents/'$document'
         [ -f ~/$dock_note ] || exit 0

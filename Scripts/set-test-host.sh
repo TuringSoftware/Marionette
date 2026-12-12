@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified 2026-12-12 for Stagehand.
 #
 # Keeps the address, account and password of a Mac for the live tests in the login keychain, under
 # a profile name, so that no command line, script or log has to hold them.
@@ -13,7 +14,7 @@
 # stays on this Mac.
 set -euo pipefail
 
-service="Marionette live test host"
+service="Stagehand live test host"
 
 if [[ "${1:-}" == --delete ]]; then
     profile="${2:-default}"

@@ -1,13 +1,14 @@
 /*
  * Copyright © 2026 Turing Software, LLC
  * SPDX-License-Identifier: Apache-2.0
+ * Modified 2026-12-12 for Stagehand.
  *
  * Build configuration for libsrtp on Apple platforms, written by hand in place of the one its
  * CMake or autoconf build would generate. Internal crypto only: AES-ICM and HMAC-SHA1, no external
  * crypto library.
  */
-#ifndef MARIONETTE_LIBSRTP_CONFIG_H
-#define MARIONETTE_LIBSRTP_CONFIG_H
+#ifndef STAGEHAND_LIBSRTP_CONFIG_H
+#define STAGEHAND_LIBSRTP_CONFIG_H
 
 #define PACKAGE_VERSION "2.8.2"
 #define PACKAGE_STRING "libsrtp2 2.8.2"

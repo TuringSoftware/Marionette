@@ -247,7 +247,7 @@ public final class VNCClient: @unchecked Sendable {
             let thread = Thread { [self] in
                 run(librarySocket: librarySocket, wakeReader: wakeReader, connected: continuation)
             }
-            thread.name = "llc.turing.SwiftVNCClient"
+            thread.name = "app.stagehand.remotedesktop.SwiftVNCClient"
             thread.qualityOfService = .userInteractive
             thread.start()
         }
@@ -278,7 +278,7 @@ public final class VNCClient: @unchecked Sendable {
             }
             if remaining == 0 { Darwin.close(bridge) }
         }
-        let writeQueue = DispatchQueue(label: "llc.turing.SwiftVNCClient.bridge.in")
+        let writeQueue = DispatchQueue(label: "app.stagehand.remotedesktop.SwiftVNCClient.bridge.in")
         Task {
             while true {
                 let data: Data?
@@ -333,7 +333,7 @@ public final class VNCClient: @unchecked Sendable {
             }
             continuation.finish()
         }
-        reader.name = "llc.turing.SwiftVNCClient.bridge.out"
+        reader.name = "app.stagehand.remotedesktop.SwiftVNCClient.bridge.out"
         reader.start()
         Task {
             for await data in outgoing {
@@ -354,7 +354,7 @@ public final class VNCClient: @unchecked Sendable {
     // MARK: Client thread
 
     private func run(librarySocket: Int32, wakeReader: Int32, connected: CheckedContinuation<VNCServerInfo, any Error>) {
-        var callbacks = marionette_vnc_callbacks()
+        var callbacks = stagehand_vnc_callbacks()
         callbacks.context = Unmanaged.passUnretained(self).toOpaque()
         callbacks.resize = { context, width, height in
             VNCClient.from(context).resize(width: Int(width), height: Int(height))
@@ -417,14 +417,14 @@ public final class VNCClient: @unchecked Sendable {
             Darwin.close(wakeReader)
         }
 
-        guard let client = marionette_vnc_create(&callbacks) else {
+        guard let client = stagehand_vnc_create(&callbacks) else {
             closeDescriptors()
             connected.resume(throwing: VNCError.connectionFailed(String(localized: "LibVNCClient could not create a client", bundle: #bundle)))
             return
         }
-        marionette_vnc_set_encodings(client, configuration.encodings, Int32(configuration.compressionLevel), Int32(settings.jpegQuality ?? -1))
-        _ = marionette_vnc_set_full_colour(client, settings.isFullColour ? 1 : 0, 0)
-        guard marionette_vnc_connect(client, librarySocket, configuration.sharesDesktop ? 1 : 0) != 0 else {
+        stagehand_vnc_set_encodings(client, configuration.encodings, Int32(configuration.compressionLevel), Int32(settings.jpegQuality ?? -1))
+        _ = stagehand_vnc_set_full_colour(client, settings.isFullColour ? 1 : 0, 0)
+        guard stagehand_vnc_connect(client, librarySocket, configuration.sharesDesktop ? 1 : 0) != 0 else {
             // The library destroyed the client on its way out.
             releaseFramebuffer()
             closeDescriptors()
@@ -434,22 +434,22 @@ public final class VNCClient: @unchecked Sendable {
         handle = client
         var major: Int32 = 0
         var minor: Int32 = 0
-        marionette_vnc_server_version(&major, &minor)
+        stagehand_vnc_server_version(&major, &minor)
         let info = VNCServerInfo(
-            name: String(cString: marionette_vnc_desktop_name(client)),
-            width: Int(marionette_vnc_width(client)), height: Int(marionette_vnc_height(client)),
+            name: String(cString: stagehand_vnc_desktop_name(client)),
+            width: Int(stagehand_vnc_width(client)), height: Int(stagehand_vnc_height(client)),
             majorVersion: Int(major), minorVersion: Int(minor)
         )
         // A Mac's server takes only 16 or 32 bits a pixel, and ends the session when asked for 8
         // ("Only 16 or 32 bit pixels supported", macOS 27).
-        if info.isAppleScreenSharing { marionette_vnc_keep_full_colour(client) }
+        if info.isAppleScreenSharing { stagehand_vnc_keep_full_colour(client) }
         // So does a server older than RFB 3.8, whatever was asked.
-        if marionette_vnc_can_change_colour(client) == 0 { settings.isFullColour = true }
+        if stagehand_vnc_can_change_colour(client) == 0 { settings.isFullColour = true }
         connected.resume(returning: info)
 
         var requested = false
         loop: while true {
-            let ready = marionette_vnc_wait(client, wakeReader, -1)
+            let ready = stagehand_vnc_wait(client, wakeReader, -1)
             if ready < 0 {
                 if errno == EINTR { continue }
                 break
@@ -469,13 +469,13 @@ public final class VNCClient: @unchecked Sendable {
                     perform(command, on: client)
                 }
             }
-            if ready & 1 != 0, marionette_vnc_process(client) == 0 {
+            if ready & 1 != 0, stagehand_vnc_process(client) == 0 {
                 break
             }
         }
         let reason = requested ? .requested : endReason()
         handle = nil
-        marionette_vnc_destroy(client)
+        stagehand_vnc_destroy(client)
         releaseFramebuffer()
         // Closing the library's end ends the bridge, which closes the transport.
         closeDescriptors()
@@ -485,16 +485,16 @@ public final class VNCClient: @unchecked Sendable {
     private func perform(_ command: Command, on client: OpaquePointer) {
         switch command {
         case .key(let keysym, let isDown):
-            _ = marionette_vnc_send_key(client, keysym, isDown ? 1 : 0)
+            _ = stagehand_vnc_send_key(client, keysym, isDown ? 1 : 0)
         case .pointer(let x, let y, let mask):
-            _ = marionette_vnc_send_pointer(client, Int32(x), Int32(y), Int32(mask))
+            _ = stagehand_vnc_send_pointer(client, Int32(x), Int32(y), Int32(mask))
         case .clipboard(let text):
             let utf8 = Array(text.utf8)
             // Classic cut text is Latin-1; what does not fit becomes a question mark.
             let latin1 = text.unicodeScalars.map { $0.value < 256 ? UInt8($0.value) : UInt8(ascii: "?") }
             utf8.withUnsafeBytes { utf8Bytes in
                 latin1.withUnsafeBytes { latin1Bytes in
-                    _ = marionette_vnc_send_clipboard(
+                    _ = stagehand_vnc_send_clipboard(
                         client,
                         utf8Bytes.bindMemory(to: CChar.self).baseAddress, Int32(utf8.count),
                         latin1Bytes.bindMemory(to: CChar.self).baseAddress, Int32(latin1.count)
@@ -502,7 +502,7 @@ public final class VNCClient: @unchecked Sendable {
                 }
             }
         case .fullUpdate:
-            _ = marionette_vnc_request_update(client, 0, 0, marionette_vnc_width(client), marionette_vnc_height(client), 0)
+            _ = stagehand_vnc_request_update(client, 0, 0, stagehand_vnc_width(client), stagehand_vnc_height(client), 0)
         case .republish:
             guard let framebuffer, framebufferSize != (0, 0), announcedSize == framebufferSize else { return }
             handlers.updated(
@@ -530,13 +530,13 @@ public final class VNCClient: @unchecked Sendable {
         // Lossless asks for exact pixels, so what came in 256 colours comes again; following the
         // link does not, or every rise past the threshold would cost a whole desktop.
         if wanted.isFullColour != settings.isFullColour,
-           marionette_vnc_set_full_colour(client, wanted.isFullColour ? 1 : 0, quality == .lossless ? 1 : 0) == 0 {
+           stagehand_vnc_set_full_colour(client, wanted.isFullColour ? 1 : 0, quality == .lossless ? 1 : 0) == 0 {
             wanted.isFullColour = settings.isFullColour
         }
         guard wanted != settings else { return }
         qualityLog.info("\(self.throughput.bitsPerSecond / 1000) kbit/s: JPEG quality \(wanted.jpegQuality.map(String.init) ?? "none", privacy: .public), \(wanted.isFullColour ? "full colour" : "256 colours", privacy: .public)")
         if wanted.jpegQuality != settings.jpegQuality {
-            _ = marionette_vnc_set_quality(client, Int32(wanted.jpegQuality ?? -1))
+            _ = stagehand_vnc_set_quality(client, Int32(wanted.jpegQuality ?? -1))
         }
         settings = wanted
     }
@@ -550,7 +550,7 @@ public final class VNCClient: @unchecked Sendable {
     /// over at the time can put the position out by at most that slice.
     private func consumedBytes() -> Int {
         guard let handle else { return receivedBytes.load(ordering: .relaxed) }
-        let unread = Int(marionette_vnc_unread_bytes(handle))
+        let unread = Int(stagehand_vnc_unread_bytes(handle))
         return receivedBytes.load(ordering: .relaxed) - unread
     }
 
@@ -582,17 +582,17 @@ public final class VNCClient: @unchecked Sendable {
 
     private func handshakeFailure() -> VNCError {
         var reasonText: UnsafePointer<CChar>?
-        let kind = marionette_vnc_last_failure(&reasonText)
+        let kind = stagehand_vnc_last_failure(&reasonText)
         let reason = reasonText.map { String(cString: $0) } ?? ""
-        let error = String(cString: marionette_vnc_last_error())
+        let error = String(cString: stagehand_vnc_last_error())
         switch kind {
-        case MARIONETTE_VNC_FAILURE_REFUSED:
+        case STAGEHAND_VNC_FAILURE_REFUSED:
             return .refused(reason: reason)
-        case MARIONETTE_VNC_FAILURE_REJECTED:
+        case STAGEHAND_VNC_FAILURE_REJECTED:
             return .authenticationRejected(reason: reason.isEmpty ? nil : reason)
-        case MARIONETTE_VNC_FAILURE_TOO_MANY_ATTEMPTS:
+        case STAGEHAND_VNC_FAILURE_TOO_MANY_ATTEMPTS:
             return .tooManyAttempts(reason: reason.isEmpty ? nil : reason)
-        case MARIONETTE_VNC_FAILURE_UNSUPPORTED_AUTHENTICATION:
+        case STAGEHAND_VNC_FAILURE_UNSUPPORTED_AUTHENTICATION:
             return .unsupportedAuthentication(error)
         default:
             if let failure = lock.withLock({ transportFailure }) { return .transportFailed(failure) }
@@ -605,7 +605,7 @@ public final class VNCClient: @unchecked Sendable {
         if let failure { return .connectionLost(failure) }
         if closed { return .connectionClosed }
         // The connection is still up, so the library gave up on what the server sent.
-        let error = String(cString: marionette_vnc_last_error())
+        let error = String(cString: stagehand_vnc_last_error())
         return .protocolError(error.isEmpty ? String(localized: "the server sent something the client could not read", bundle: #bundle) : error)
     }
 

@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import CoreGraphics
 import CoreVideo
@@ -11,11 +12,11 @@ import Testing
 import UniformTypeIdentifiers
 
 /// Writes what the simulated desktop draws to a PNG, for eyeballing. Runs only when
-/// `MARIONETTE_DUMP_DIR` names a directory.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["MARIONETTE_DUMP_DIR"] != nil))
+/// `STAGEHAND_DUMP_DIR` names a directory.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["STAGEHAND_DUMP_DIR"] != nil))
 struct SimulatedRenderDumpTests {
     @Test func dumpDesktop() async throws {
-        let directory = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["MARIONETTE_DUMP_DIR"]))
+        let directory = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["STAGEHAND_DUMP_DIR"]))
         var scenario = SimulationScenario.highPerformance
         scenario.phaseDelay = .milliseconds(1)
         scenario.displays = [.init(name: "Built-in Display", pixelSize: PixelSize(width: 1440, height: 900), scale: 2)]

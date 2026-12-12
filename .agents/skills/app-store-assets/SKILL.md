@@ -1,6 +1,6 @@
 ---
 name: app-store-assets
-description: Make or update Marionette's App Store pictures - the screenshots for iPhone, iPad and iPhone Duo, the promo images, the product page header and the search result image - by capturing the real app in simulators and rendering the templates. Use it when asked for App Store screenshots, previews, promo or marketing images, a product page header or a search result image, when the app's look has changed and the pictures need retaking, and when the templates, feature list or phrases are to be changed.
+description: Make or update Stagehand's App Store pictures - the screenshots for iPhone, iPad and iPhone Duo, the promo images, the product page header and the search result image - by capturing the real app in simulators and rendering the templates. Use it when asked for App Store screenshots, previews, promo or marketing images, a product page header or a search result image, when the app's look has changed and the pictures need retaking, and when the templates, feature list or phrases are to be changed.
 ---
 
 # App Store assets

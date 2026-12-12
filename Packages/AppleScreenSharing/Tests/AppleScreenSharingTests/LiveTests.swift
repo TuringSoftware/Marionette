@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 @testable import AppleScreenSharing
 import CoreVideo
@@ -10,16 +11,16 @@ import RemoteDesktopTransport
 import Synchronization
 import Testing
 
-/// Tests against a real Mac. They run only when `MARIONETTE_TEST_HOST` names one, with `MARIONETTE_TEST_USER` and
-/// `MARIONETTE_TEST_PASSWORD` for an account allowed to share its screen (`Scripts/test.sh --live`).
+/// Tests against a real Mac. They run only when `STAGEHAND_TEST_HOST` names one, with `STAGEHAND_TEST_USER` and
+/// `STAGEHAND_TEST_PASSWORD` for an account allowed to share its screen (`Scripts/test.sh --live`).
 ///
 /// A Mac gives its High Performance stream to one viewer at a time and the viewer binds fixed
 /// ports, so the suite runs one test at a time.
 enum LiveHost {
     static let environment = ProcessInfo.processInfo.environment
-    static let host = environment["MARIONETTE_TEST_HOST"]
-    static let user = environment["MARIONETTE_TEST_USER"] ?? ""
-    static let password = environment["MARIONETTE_TEST_PASSWORD"] ?? "password"
+    static let host = environment["STAGEHAND_TEST_HOST"]
+    static let user = environment["STAGEHAND_TEST_USER"] ?? ""
+    static let password = environment["STAGEHAND_TEST_PASSWORD"] ?? "password"
     static var isConfigured: Bool { host != nil }
 
     static func request(_ mode: SessionOptions.ModePreference, password: String = password, displays: SessionOptions.DisplayPreference = .physical(.all)) -> ConnectionRequest {
@@ -98,7 +99,7 @@ struct LiveAppleScreenSharingTests {
     @Test func clipboardRoundTripsThroughTheMac() async throws {
         let session = try await AppleScreenSharingBackend().connect(LiveHost.request(.require(.standard)))
         let clipboard = try #require(session.capabilities.clipboard.value)
-        let text = "Marionette clipboard \(UUID().uuidString) — ünïcödé ✓"
+        let text = "Stagehand clipboard \(UUID().uuidString) — ünïcödé ✓"
         try await clipboard.sendToRemote([ClipboardItem(text: text)])
         // A Mac does not announce a change the viewer made itself, so ask it what it now holds.
         let core = try #require((session as? ARDSession)?.core)
@@ -128,7 +129,7 @@ struct LiveAppleScreenSharingTests {
         #expect(!files.canBrowse)
         #expect(try await files.defaultUploadDirectory() == "~/Downloads")
 
-        let local = FileManager.default.temporaryDirectory.appendingPathComponent("marionette-live-\(UUID().uuidString)")
+        let local = FileManager.default.temporaryDirectory.appendingPathComponent("stagehand-live-\(UUID().uuidString)")
         let name = local.lastPathComponent
         let tree = local.appendingPathComponent(name)
         try FileManager.default.createDirectory(at: tree.appendingPathComponent("nested/deeper"), withIntermediateDirectories: true)
@@ -141,12 +142,12 @@ struct LiveAppleScreenSharingTests {
         try Data().write(to: tree.appendingPathComponent("nested/deeper/empty"))
 
         var last: TransferProgress?
-        for try await progress in files.upload(from: tree, toDirectory: "~/Downloads/marionette-live-tests") { last = progress }
+        for try await progress in files.upload(from: tree, toDirectory: "~/Downloads/stagehand-live-tests") { last = progress }
         let total = UInt64(big.count + notes.count)
         #expect(last?.bytesTransferred == total && last?.totalBytes == total)
 
         let back = local.appendingPathComponent("back")
-        for try await _ in files.download("/Users/\(LiveHost.user)/Downloads/marionette-live-tests/\(name)", to: back) {}
+        for try await _ in files.download("/Users/\(LiveHost.user)/Downloads/stagehand-live-tests/\(name)", to: back) {}
         #expect(try Data(contentsOf: back.appendingPathComponent("big.bin")) == big)
         #expect(try String(contentsOf: back.appendingPathComponent("nested/notes.txt"), encoding: .utf8) == "ünïcödé ✓\n")
         #expect(try Data(contentsOf: back.appendingPathComponent("nested/deeper/empty")).isEmpty)
@@ -169,7 +170,7 @@ struct LiveAppleScreenSharingTests {
     @Test func nativeFileTransferKeepsLinksAndColonsAndStops() async throws {
         let session = try await AppleScreenSharingBackend().connect(LiveHost.request(.require(.standard)))
         let files = try #require(session.capabilities.fileTransfer.value)
-        let local = FileManager.default.temporaryDirectory.appendingPathComponent("marionette-live-\(UUID().uuidString)")
+        let local = FileManager.default.temporaryDirectory.appendingPathComponent("stagehand-live-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: local) }
 
@@ -184,8 +185,8 @@ struct LiveAppleScreenSharingTests {
         try Data("colon".utf8).write(to: tree.appendingPathComponent("a:b.txt"))
         var random = SystemRandomNumberGenerator()
         try Data((0..<(4 << 20)).map { _ in UInt8.random(in: 0...255, using: &random) }).write(to: tree.appendingPathComponent("big.bin"))
-        for try await _ in files.upload(from: tree, toDirectory: "~/Downloads/marionette-live-tests") {}
-        let remote = "/Users/\(LiveHost.user)/Downloads/marionette-live-tests/\(tree.lastPathComponent)"
+        for try await _ in files.upload(from: tree, toDirectory: "~/Downloads/stagehand-live-tests") {}
+        let remote = "/Users/\(LiveHost.user)/Downloads/stagehand-live-tests/\(tree.lastPathComponent)"
 
         // Stopped after its first piece: nothing is left behind, and the Mac stops sending.
         for try await progress in files.download(remote + "/big.bin", to: local.appendingPathComponent("partial.bin")) where progress.bytesTransferred > 0 {
@@ -222,10 +223,10 @@ struct LiveAppleScreenSharingTests {
         let files = try #require(session.capabilities.fileTransfer.value)
         let display = try #require(session.layout.displays.first)
 
-        let local = FileManager.default.temporaryDirectory.appendingPathComponent("marionette-live-\(UUID().uuidString)")
+        let local = FileManager.default.temporaryDirectory.appendingPathComponent("stagehand-live-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: local) }
-        let name = "zz-marionette-drag-\(Int(Date().timeIntervalSince1970)).txt"
+        let name = "zz-stagehand-drag-\(Int(Date().timeIntervalSince1970)).txt"
         let contents = Data("dragged in by the live tests, \(UUID().uuidString) — ünïcödé ✓\n".utf8)
         try contents.write(to: local.appendingPathComponent(name))
 
@@ -278,7 +279,7 @@ struct LiveAppleScreenSharingTests {
             for await drag in drags.remoteDrags() { seen.withLock { $0.append(drag) } }
         }
         defer { watching.cancel() }
-        let local = FileManager.default.temporaryDirectory.appendingPathComponent("marionette-live-\(UUID().uuidString)")
+        let local = FileManager.default.temporaryDirectory.appendingPathComponent("stagehand-live-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: local) }
 
@@ -605,10 +606,10 @@ struct LiveAppleScreenSharingTests {
         return (ConnectionRequest(options: SessionOptions(mode: mode), transport: transport, prompts: prompts), connection)
     }
 
-    /// A second account, while the first is at the display (`MARIONETTE_TEST_USER2`, `MARIONETTE_TEST_PASSWORD2`):
+    /// A second account, while the first is at the display (`STAGEHAND_TEST_USER2`, `STAGEHAND_TEST_PASSWORD2`):
     /// the Mac asks how to connect, and logging in as oneself gives a display of one's own.
     /// Asking the console user needs someone at the Mac to answer, so it is checked by hand.
-    @Test(.enabled(if: LiveHost.environment["MARIONETTE_TEST_USER2"] != nil))
+    @Test(.enabled(if: LiveHost.environment["STAGEHAND_TEST_USER2"] != nil))
     func aSecondAccountLogsInToItsOwnSession() async throws {
         final class Recorder: PromptHandler {
             let inner: StaticPromptHandler
@@ -620,8 +621,8 @@ struct LiveAppleScreenSharingTests {
             }
         }
         let prompts = Recorder(StaticPromptHandler(
-            username: LiveHost.environment["MARIONETTE_TEST_USER2"] ?? "",
-            password: LiveHost.environment["MARIONETTE_TEST_PASSWORD2"] ?? LiveHost.password,
+            username: LiveHost.environment["STAGEHAND_TEST_USER2"] ?? "",
+            password: LiveHost.environment["STAGEHAND_TEST_PASSWORD2"] ?? LiveHost.password,
             sessionChoice: .logInAsSelf
         ))
         var backend = AppleScreenSharingBackend()

@@ -4,7 +4,7 @@ How code in this repository is written. Follow the surrounding code where this g
 
 ## Design
 
-Marionette follows Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines).
+Stagehand follows Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines).
 Check the relevant HIG page before designing a screen or control, and prefer the system's own
 components, placements and behaviours over custom ones.
 
@@ -14,13 +14,13 @@ default), do what the Screen Sharing app on a Mac does.
 When the system offers no API for something, leave the feature out; do not work around the system.
 
 - **Views are thin.** A view takes a model (`SessionModel`, `AppEnvironment`) and calls its intent
-  methods. Logic lives in `MarionetteKit` and below, where it can be unit-tested; the app target has
+  methods. Logic lives in `StagehandKit` and below, where it can be unit-tested; the app target has
   no view models of its own.
 - **Navigation.** A session is a full-screen cover over the library. Every sheet has its own
   `NavigationStack` with an inline title and Done/Cancel in `.confirmationAction`/`.cancellationAction`.
   A sheet with unsaved changes disables interactive dismissal and asks before discarding.
 - **Toolbars.** Primary actions go in `.topBarTrailing`, the rest in `.secondaryAction`; session
-  details live in the title menu. The iPad menu bar (`MarionetteCommands`) and the session's control
+  details live in the title menu. The iPad menu bar (`StagehandCommands`) and the session's control
   strip offer the same commands.
 - **Glass** is for floating chrome only. Content surfaces, such as key caps and the input deck, are
   opaque. Chrome laid over the remote picture uses the dark colour scheme.
@@ -112,8 +112,8 @@ people something the screen does not already show them.
   and engines sit on top.
 - **Imports.** Use `public import` for a module whose types appear in public API, plain `import`
   otherwise. Test-support targets use `package` access.
-- **Logging.** One `os.Logger` per module, subsystem `llc.turing.Marionette`, with addresses and user
-  data marked `.private`. Queue labels are `llc.turing.Marionette.*`.
+- **Logging.** One `os.Logger` per module, subsystem `app.stagehand.remotedesktop`, with addresses and user
+  data marked `.private`. Queue labels are `app.stagehand.remotedesktop.*`.
 - **Localization.** Every string the user sees is `String(localized: "…", bundle: #bundle)` (or a
   `LocalizedStringKey` literal in a view), with a String Catalog per target. Write whole sentences per
   variant and use the catalog's plural variations; never build a sentence from fragments. Identifiers,
@@ -134,7 +134,7 @@ people something the screen does not already show them.
   xcframework.
 - Wrap a C library in its own Swift package (`SwiftSSH2`, `SwiftSRTP`, `SwiftVNCClient`) with its own
   tests before anything depends on it. The package has a hand-written `config/` header and a `shim/`
-  that exposes narrow `marionette_`-prefixed functions in place of macros and variadic calls. A
+  that exposes narrow `stagehand_`-prefixed functions in place of macros and variadic calls. A
   library that is not thread-safe gets its own serial queue or thread.
 - Code adapted from another project names it, its licence and its copyright holder in the file header,
   and is listed in `NOTICE`.
@@ -205,7 +205,7 @@ See [testing.md](testing.md) for how to run everything.
   end, the scripted Mac and, in live runs, a real Mac.
 - Fuzz parsers and interpreters with seeded mutations; the rule under test is "return or throw, never
   trap".
-- Live tests are opt-in through `MARIONETTE_TEST_*` environment variables and are serialised: a Mac
+- Live tests are opt-in through `STAGEHAND_TEST_*` environment variables and are serialised: a Mac
   serves High Performance to one viewer at a time.
 - Test-only hooks on production types are documented "For tests." (`waitUntilIdle()`); there are no
   test-only protocols.

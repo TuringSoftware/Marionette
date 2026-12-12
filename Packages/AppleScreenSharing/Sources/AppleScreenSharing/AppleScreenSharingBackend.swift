@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 public import ARDProtocol
 import Foundation
@@ -55,13 +56,13 @@ public struct AppleScreenSharingBackend: RemoteDesktopBackend {
     var sessionTiming = SessionTiming()
 
     /// The login types to choose from in place of the usual order. For protocol experiments only
-    /// (`marionettectl --login vnc`): the app always prefers a login that proves the Mac.
+    /// (`stagehandctl --login vnc`): the app always prefers a login that proves the Mac.
     @_spi(Diagnostics) public var loginTypes: [SecurityType]?
     /// The versions ViewerInfo gives (protocol experiments).
     @_spi(Diagnostics) public var viewerVersions: (application: [UInt32], system: [UInt32])?
 
     /// The media configuration High Performance starts in. For measuring the constrained one
-    /// (`marionettectl`); sessions step down to it on their own.
+    /// (`stagehandctl`); sessions step down to it on their own.
     @_spi(Diagnostics) public var startsConstrained: Bool {
         get { sessionTiming.bandwidthProfile == .constrained }
         set { sessionTiming.bandwidthProfile = newValue ? .constrained : .full }
@@ -76,21 +77,21 @@ public struct AppleScreenSharingBackend: RemoteDesktopBackend {
     }
 
     /// Whether Standard mode tells the Mac it shows every display (`SetDisplay` with none named),
-    /// as Screen Sharing.app does. Off only for protocol experiments (`marionettectl`).
+    /// as Screen Sharing.app does. Off only for protocol experiments (`stagehandctl`).
     @_spi(Diagnostics) public var saysEveryDisplay: Bool {
         get { sessionTiming.saysEveryDisplay }
         set { sessionTiming.saysEveryDisplay = newValue }
     }
 
     /// Whether keys and pointer events are sent encrypted (`EncryptedInputEvent`) when the Mac
-    /// takes them. Off only to compare with plain events (`marionettectl`).
+    /// takes them. Off only to compare with plain events (`stagehandctl`).
     @_spi(Diagnostics) public var encryptsInput: Bool {
         get { sessionTiming.encryptsInput }
         set { sessionTiming.encryptsInput = newValue }
     }
 
     /// Whether input is held around High Performance display changes, which a Mac otherwise
-    /// discards. Off only to measure that loss (`marionettectl`).
+    /// discards. Off only to measure that loss (`stagehandctl`).
     @_spi(Diagnostics) public var holdsInputAroundDisplayChanges: Bool {
         get { sessionTiming.holdsInputAroundDisplayChanges }
         set { sessionTiming.holdsInputAroundDisplayChanges = newValue }
@@ -333,7 +334,7 @@ public struct AppleScreenSharingBackend: RemoteDesktopBackend {
             monitor.pathUpdateHandler = { path in
                 answer.withLock { $0.take() }?.resume(returning: path.isExpensive || path.usesInterfaceType(.cellular))
             }
-            monitor.start(queue: DispatchQueue(label: "llc.turing.marionette.path"))
+            monitor.start(queue: DispatchQueue(label: "app.stagehand.remotedesktop.path"))
             // The first update comes at once; never wait long for it.
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
                 answer.withLock { $0.take() }?.resume(returning: false)
@@ -447,7 +448,7 @@ public struct AppleScreenSharingBackend: RemoteDesktopBackend {
     }
 
     /// What the console user is told a request to share comes from.
-    public var viewerName = String(localized: "Marionette", bundle: #bundle)
+    public var viewerName = String(localized: "Stagehand", bundle: #bundle)
     /// How long a Mac may take to log the account in to a session of its own. A first login, with
     /// a new home folder, takes about three seconds (measured).
     public var sessionLoginTimeout: Duration = .seconds(90)
@@ -689,7 +690,7 @@ public final class ARDSession: RemoteSession {
     }
 
     /// Sends messages built for the pointer's last position on the wire, in order with other input.
-    /// For protocol experiments (`marionettectl`); the app never sends anything this way.
+    /// For protocol experiments (`stagehandctl`); the app never sends anything this way.
     @_spi(Diagnostics) public func sendRawInput(_ build: (_ x: UInt16, _ y: UInt16) -> [Data]) {
         let position = core.shared.withLock { $0.lastPointer }
         core.deliverRawInput(build(position.x, position.y))

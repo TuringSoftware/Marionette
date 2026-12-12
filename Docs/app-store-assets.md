@@ -40,8 +40,8 @@ specifications. Every finished picture is an opaque PNG; the App Store refuses a
 | Path | What |
 |---|---|
 | `Scripts/store-assets.sh` | Every step; run it without arguments for its commands |
-| `App/MarionetteUITests/StoreScreenshots.swift` | Brings the app to each state; skips itself unless the script runs it |
-| `Tools/store-assets/templates/` | One page for each composed picture, `style.css` for the look, `lib.js` for the device frames, the icon and the strings |
+| `App/StagehandUITests/StoreScreenshots.swift` | Brings the app to each state; skips itself unless the script runs it |
+| `Tools/store-assets/templates/` | One page for each composed picture, `style.css` for the look, `lib.js` for the device frames and the icon |
 | `Tools/store-assets/picture.swift` | Removes the alpha channel; cuts a device out of a flat background |
 | `Tools/store-assets/Monday planning.rtf` | The document open on the Mac in the session pictures |
 | `Artifacts/app-store/captures/<device>/` | What the simulators showed |

@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 /// A physical key, identified by its USB HID keyboard-page usage (page 0x07).
 ///
@@ -94,7 +95,7 @@ public struct KeyCode: RawRepresentable, Sendable, Hashable, Codable {
     public static let rightControl = KeyCode(rawValue: 0xE4), rightShift = KeyCode(rawValue: 0xE5)
     public static let rightOption = KeyCode(rawValue: 0xE6), rightCommand = KeyCode(rawValue: 0xE7)
 
-    /// The Globe / fn key. Not part of the HID keyboard page; this value is private to Marionette.
+    /// The Globe / fn key. Not part of the HID keyboard page; this value is private to Stagehand.
     public static let function = KeyCode(rawValue: 0xFF01)
 
     /// The modifier flag this key toggles while held, if it is a modifier key.

@@ -1,6 +1,7 @@
 // swift-tools-version: 6.2
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import PackageDescription
 
@@ -11,7 +12,7 @@ let package = Package(
     products: [
         .library(name: "AppleScreenSharing", targets: ["AppleScreenSharing"]),
         .library(name: "ARDProtocol", targets: ["ARDProtocol"]),
-        // For tools that stand between a viewer and a Mac (marionettectl proxy).
+        // For tools that stand between a viewer and a Mac (stagehandctl proxy).
         .library(name: "ARDCrypto", targets: ["ARDCrypto"]),
     ],
     dependencies: [

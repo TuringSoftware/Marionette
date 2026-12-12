@@ -1,8 +1,9 @@
 #!/bin/bash
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified 2026-12-12 for Stagehand.
 #
-# Signs an unsigned Marionette archive, such as the one each GitHub Actions run builds, and either
+# Signs an unsigned Stagehand archive, such as the one each GitHub Actions run builds, and either
 # installs it on a device or uploads it to App Store Connect.
 #
 #   Scripts/sign-archive.sh device <archive> [--profile <development profile>] [--device <udid>]
@@ -11,15 +12,15 @@
 #   Scripts/sign-archive.sh check device|upload      checks the settings without signing anything
 #
 # <archive> is a .xcarchive or a .zip holding one (the workflow's artifact). Settings not given as
-# options come from .env (see Scripts/env.sh): MARIONETTE_DEVELOPMENT_PROFILE and MARIONETTE_DEVICE
-# for a device; MARIONETTE_DISTRIBUTION_PROFILE, MARIONETTE_ASC_KEY, MARIONETTE_ASC_ISSUER and,
-# when the key's file name does not give it, MARIONETTE_ASC_KEY_ID for an upload. The signing
+# options come from .env (see Scripts/env.sh): STAGEHAND_DEVELOPMENT_PROFILE and STAGEHAND_DEVICE
+# for a device; STAGEHAND_DISTRIBUTION_PROFILE, STAGEHAND_ASC_KEY, STAGEHAND_ASC_ISSUER and,
+# when the key's file name does not give it, STAGEHAND_ASC_KEY_ID for an upload. The signing
 # certificate (Apple Development or Apple Distribution) must be in the login keychain. The team,
 # profile, device and key identifiers are kept out of everything this prints.
 set -euo pipefail
 # No cd: relative paths in the arguments are the caller's.
 scripts="$(cd "$(dirname "$0")" && pwd)"
-bundle_id="llc.turing.Marionette"
+bundle_id="app.stagehand.remotedesktop"
 
 usage() { sed -n '8,11p' "$0" | sed 's/^# //' >&2; exit 2; }
 fail() { echo "error: $*" >&2; exit 1; }
@@ -42,14 +43,14 @@ fi
 [[ "$mode" == device || "$mode" == upload ]] || usage
 
 if [[ "$mode" == device ]]; then
-    profile="${MARIONETTE_DEVELOPMENT_PROFILE:-}"
+    profile="${STAGEHAND_DEVELOPMENT_PROFILE:-}"
 else
-    profile="${MARIONETTE_DISTRIBUTION_PROFILE:-}"
+    profile="${STAGEHAND_DISTRIBUTION_PROFILE:-}"
 fi
-device="${MARIONETTE_DEVICE:-}"
-key="${MARIONETTE_ASC_KEY:-}"
-issuer="${MARIONETTE_ASC_ISSUER:-}"
-key_id="${MARIONETTE_ASC_KEY_ID:-}"
+device="${STAGEHAND_DEVICE:-}"
+key="${STAGEHAND_ASC_KEY:-}"
+issuer="${STAGEHAND_ASC_ISSUER:-}"
+key_id="${STAGEHAND_ASC_KEY_ID:-}"
 while [[ $# -gt 0 ]]; do
     [[ $# -ge 2 ]] || usage
     case "$1" in
@@ -66,20 +67,20 @@ done
 # MARK: - Settings
 
 if [[ "$mode" == device ]]; then
-    [[ -n "$profile" ]] || fail "no development profile: pass --profile, or save one with Scripts/env.sh set MARIONETTE_DEVELOPMENT_PROFILE <path>"
-    [[ -n "$device" ]] || fail "no device: pass --device, or save the connected one with Scripts/env.sh set MARIONETTE_DEVICE --connected"
+    [[ -n "$profile" ]] || fail "no development profile: pass --profile, or save one with Scripts/env.sh set STAGEHAND_DEVELOPMENT_PROFILE <path>"
+    [[ -n "$device" ]] || fail "no device: pass --device, or save the connected one with Scripts/env.sh set STAGEHAND_DEVICE --connected"
     read -r uuid team < <("$scripts/provisioning-profile.sh" development "$profile" "$device") || exit 1
     certificate="Apple Development"
 else
-    [[ -n "$profile" ]] || fail "no App Store profile: pass --profile, or save one with Scripts/env.sh set MARIONETTE_DISTRIBUTION_PROFILE <path>"
-    [[ -n "$key" ]] || fail "no App Store Connect API key: pass --key, or save one with Scripts/env.sh set MARIONETTE_ASC_KEY <path to the .p8>"
-    [[ -n "$issuer" ]] || fail "no issuer ID: pass --issuer, or save it with Scripts/env.sh set MARIONETTE_ASC_ISSUER <issuer id>"
+    [[ -n "$profile" ]] || fail "no App Store profile: pass --profile, or save one with Scripts/env.sh set STAGEHAND_DISTRIBUTION_PROFILE <path>"
+    [[ -n "$key" ]] || fail "no App Store Connect API key: pass --key, or save one with Scripts/env.sh set STAGEHAND_ASC_KEY <path to the .p8>"
+    [[ -n "$issuer" ]] || fail "no issuer ID: pass --issuer, or save it with Scripts/env.sh set STAGEHAND_ASC_ISSUER <issuer id>"
     [[ -f "$key" ]] || fail "the API key is not where its path says."
     grep -q "BEGIN PRIVATE KEY" "$key" || fail "the API key file is not a .p8 private key."
     if [[ -z "$key_id" ]]; then
         key_id="$(basename "$key" .p8)"
         key_id="${key_id#AuthKey_}"
-        [[ "$(basename "$key")" == AuthKey_*.p8 ]] || fail "the key's file name does not give its ID: pass --key-id, or save it with Scripts/env.sh set MARIONETTE_ASC_KEY_ID <key id>"
+        [[ "$(basename "$key")" == AuthKey_*.p8 ]] || fail "the key's file name does not give its ID: pass --key-id, or save it with Scripts/env.sh set STAGEHAND_ASC_KEY_ID <key id>"
     fi
     read -r uuid team < <("$scripts/provisioning-profile.sh" app-store "$profile") || exit 1
     certificate="Apple Distribution"
@@ -128,10 +129,10 @@ if [[ "$archive" == *.zip ]]; then
 fi
 [[ -f "$archive/Info.plist" ]] || fail "$archive is not an Xcode archive."
 property() { plutil -extract "ApplicationProperties.$1" raw -o - "$archive/Info.plist"; }
-[[ "$(property CFBundleIdentifier)" == "$bundle_id" ]] || fail "the archive is not Marionette."
+[[ "$(property CFBundleIdentifier)" == "$bundle_id" ]] || fail "the archive is not Stagehand."
 version="$(property CFBundleShortVersionString)"
 build="$(property CFBundleVersion)"
-echo "==> Marionette $version ($build)"
+echo "==> Stagehand $version ($build)"
 
 # MARK: - Signing
 
@@ -174,7 +175,7 @@ fi
 ipa="$(find "$work/export" -maxdepth 1 -name '*.ipa' | head -1)"
 [[ -n "$ipa" ]] || fail "xcodebuild made no .ipa."
 ditto -x -k "$ipa" "$work/ipa"
-app="$work/ipa/Payload/Marionette.app"
+app="$work/ipa/Payload/Stagehand.app"
 
 # An archive built without signing carries no entitlements of its own, so check what the export gave
 # the app before it goes anywhere.
@@ -204,5 +205,5 @@ else
     export_archive app-store-connect upload "$work/upload" \
         -authenticationKeyPath "$(cd "$(dirname "$key")" && pwd)/$(basename "$key")" \
         -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer"
-    echo "Uploaded Marionette $version ($build). App Store Connect lists it once it has been processed."
+    echo "Uploaded Stagehand $version ($build). App Store Connect lists it once it has been processed."
 fi

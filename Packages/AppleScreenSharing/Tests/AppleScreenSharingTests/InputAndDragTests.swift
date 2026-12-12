@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import ARDProtocol
 @testable import AppleScreenSharing
@@ -300,7 +301,7 @@ private extension RemoteSession {
         await session.disconnect()
     }
 
-    /// Input sent by hand (`marionettectl`) may press a button the session does not know is down.
+    /// Input sent by hand (`stagehandctl`) may press a button the session does not know is down.
     @Test func rawInputCallsOffANudge() async throws {
         let (session, _) = try await connect { $0.sessionTiming.pointerNudgeDelay = .seconds(10) }
         let core = try #require((session as? ARDSession)?.core)

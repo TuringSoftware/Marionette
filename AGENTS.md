@@ -1,4 +1,4 @@
-# Marionette
+# Stagehand
 
 A remote desktop app for iPhone, iPad and iPhone Duo. It speaks Apple's Screen Sharing protocol,
 High Performance mode included, and plain VNC as a fallback. Swift 6 and SwiftUI over Swift packages;
@@ -11,7 +11,7 @@ the Xcode project is generated from `project.yml`.
 | Setting up a clone and building | [README.md](README.md) |
 | Where code lives and why it is shaped so | [Docs/architecture.md](Docs/architecture.md) |
 | How code, comments, UI and text are written | [Docs/coding-guide.md](Docs/coding-guide.md) |
-| Running the tests, the app and `marionettectl` | [Docs/testing.md](Docs/testing.md) |
+| Running the tests, the app and `stagehandctl` | [Docs/testing.md](Docs/testing.md) |
 | The machines live tests connect to | [Docs/test-machines.md](Docs/test-machines.md) |
 | Apple's protocol, and how each fact is known | [Docs/protocol/apple-screen-sharing.md](Docs/protocol/apple-screen-sharing.md) |
 | Making the App Store's screenshots and other pictures | [Docs/app-store-assets.md](Docs/app-store-assets.md) |

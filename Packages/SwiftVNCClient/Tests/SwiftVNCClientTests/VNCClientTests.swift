@@ -170,8 +170,8 @@ private final class Observed: Sendable {
         let (client, _, _, _) = start(password: "s3cret", credential: VNCCredential(password: "s3cret"))
         _ = try await client.connect()
         client.disconnect()
-        #expect(marionette_vnc_crypto_self_test() == 1)
-        #expect(marionette_vnc_crypto_self_test() == 1)
+        #expect(stagehand_vnc_crypto_self_test() == 1)
+        #expect(stagehand_vnc_crypto_self_test() == 1)
     }
 
     @Test func passwordAuthentication() async throws {
@@ -389,10 +389,10 @@ private final class Observed: Sendable {
     @Test func aJPEGOfTheWrongSizeIsRefused() throws {
         let jpeg = try #require(Self.jpeg(width: 16, height: 8, red: 1, green: 2, blue: 3))
         var pixels = [UInt8](repeating: 0, count: 32 * 8 * 4)
-        let decoded = jpeg.withUnsafeBytes { marionette_vnc_decode_jpeg($0.baseAddress, UInt(jpeg.count), &pixels, 32, 8, 32 * 4, 1) }
+        let decoded = jpeg.withUnsafeBytes { stagehand_vnc_decode_jpeg($0.baseAddress, UInt(jpeg.count), &pixels, 32, 8, 32 * 4, 1) }
         #expect(decoded == 0)
         let garbage = [UInt8](repeating: 0x42, count: 64)
-        #expect(marionette_vnc_decode_jpeg(garbage, UInt(garbage.count), &pixels, 16, 8, 32 * 4, 1) == 0)
+        #expect(stagehand_vnc_decode_jpeg(garbage, UInt(garbage.count), &pixels, 16, 8, 32 * 4, 1) == 0)
     }
 
     static func jpeg(width: Int, height: Int, red: UInt8, green: UInt8, blue: UInt8) -> Data? {

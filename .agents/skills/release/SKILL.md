@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release a build of Marionette to App Store Connect (TestFlight) - set the version and build in project.yml, commit and push the change, wait for the GitHub Actions run to pass, download its unsigned archive, sign and upload it, then tag the version commit. Use it when asked to release, ship a build, upload to App Store Connect or TestFlight, or bump the version for a release. Takes an optional version and build; by default the version stays and the build goes up by one.
+description: Release a build of Stagehand to App Store Connect (TestFlight) - set the version and build in project.yml, commit and push the change, wait for the GitHub Actions run to pass, download its unsigned archive, sign and upload it, then tag the version commit. Use it when asked to release, ship a build, upload to App Store Connect or TestFlight, or bump the version for a release. Takes an optional version and build; by default the version stays and the build goes up by one.
 ---
 
 # Releasing a build
@@ -20,8 +20,8 @@ succeeds; nothing else is committed or pushed.
   - For each setting it names as missing, ask the person in one message for the path to the App Store
     provisioning profile, the path to the App Store Connect API key (`AuthKey_<key id>.p8`) and the
     issuer ID (App Store Connect › Users and Access › Integrations).
-  - Save each answer with `Scripts/env.sh set MARIONETTE_DISTRIBUTION_PROFILE <path>`,
-    `… MARIONETTE_ASC_KEY <path>` and `… MARIONETTE_ASC_ISSUER <id>`. This creates `.env` from
+  - Save each answer with `Scripts/env.sh set STAGEHAND_DISTRIBUTION_PROFILE <path>`,
+    `… STAGEHAND_ASC_KEY <path>` and `… STAGEHAND_ASC_ISSUER <id>`. This creates `.env` from
     `.env.example` if there is none. Do not repeat the values in your replies.
   - Run the check again. A profile that has expired, is for development or is for another app has to
     be replaced by the person in their developer account; say which, and stop.
@@ -52,8 +52,8 @@ Commit only `project.yml`, with the message `Set version to <version> (<build>)`
 ## 5. Download and check the archive
 
 ```
-gh run download <run id> -n Marionette.xcarchive -D <a new folder in your scratchpad>
-unzip -p <folder>/Marionette.xcarchive.zip Marionette.xcarchive/Info.plist > <folder>/Info.plist
+gh run download <run id> -n Stagehand.xcarchive -D <a new folder in your scratchpad>
+unzip -p <folder>/Stagehand.xcarchive.zip Stagehand.xcarchive/Info.plist > <folder>/Info.plist
 plutil -extract ApplicationProperties.CFBundleShortVersionString raw <folder>/Info.plist
 plutil -extract ApplicationProperties.CFBundleVersion raw <folder>/Info.plist
 ```
@@ -62,7 +62,7 @@ The version and build must be the ones set in step 2; if they are not, stop.
 
 ## 6. Sign and upload
 
-`Scripts/sign-archive.sh upload <folder>/Marionette.xcarchive.zip`. It signs with the App Store profile,
+`Scripts/sign-archive.sh upload <folder>/Stagehand.xcarchive.zip`. It signs with the App Store profile,
 checks the signed app's entitlements, and uploads with the API key. Report the version and build
 uploaded, and that App Store Connect processes a build for some minutes before TestFlight lists it.
 
@@ -83,7 +83,7 @@ another session may have moved) and push the tag alone:
   the suffix.
 - If `git tag --points-at <sha>` already shows a tag for this version, the commit was tagged by an
   earlier attempt; leave it.
-- `git tag -a <tag> -m "Marionette <version> (<build>)" <sha>`, then
+- `git tag -a <tag> -m "Stagehand <version> (<build>)" <sha>`, then
   `git push origin refs/tags/<tag>`. Do not push `main` here.
 
 Report the tag with the version and build.

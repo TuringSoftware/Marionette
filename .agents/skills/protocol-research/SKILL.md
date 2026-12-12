@@ -1,6 +1,6 @@
 ---
 name: protocol-research
-description: Find out how Apple's Screen Sharing protocol or a Mac's Screen Sharing server behaves, and turn the finding into tested code and documentation. Use it when Marionette's Apple back end needs a message, behaviour or timing that is not yet in Docs/protocol/apple-screen-sharing.md, when the app behaves differently from Apple's Screen Sharing app, or when a third-party description of the protocol has to be checked.
+description: Find out how Apple's Screen Sharing protocol or a Mac's Screen Sharing server behaves, and turn the finding into tested code and documentation. Use it when Stagehand's Apple back end needs a message, behaviour or timing that is not yet in Docs/protocol/apple-screen-sharing.md, when the app behaves differently from Apple's Screen Sharing app, or when a third-party description of the protocol has to be checked.
 ---
 
 # Protocol research
@@ -12,12 +12,12 @@ machine follows the `live-testing` skill.
 
 ## Ways to find out, cheapest first
 
-1. **Ask the Mac with our own client.** `marionettectl probe`, and `session --trace` with a
-   `--script`, whose `raw-bytes:` step sends any message. See "marionettectl" in
+1. **Ask the Mac with our own client.** `stagehandctl probe`, and `session --trace` with a
+   `--script`, whose `raw-bytes:` step sends any message. See "stagehandctl" in
    [Docs/testing.md](../../../Docs/testing.md).
 2. **Read the Mac's log.** It names most steps and every refusal. The predicates are in testing.md
    under "Debugging against a Mac". Query it soon after the event: under load it keeps only minutes.
-3. **Watch Apple's viewer.** `marionettectl proxy` records what Screen Sharing.app and the Mac say
+3. **Watch Apple's viewer.** `stagehandctl proxy` records what Screen Sharing.app and the Mac say
    to each other; the protocol reference's "Tools" section explains it.
    - Open the `vnc://` address, then click Continue on the warning; the session to read is the
      second connection's folder.

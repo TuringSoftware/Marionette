@@ -2,19 +2,25 @@
 <!--
     Copyright © 2026 Turing Software, LLC
     SPDX-License-Identifier: Apache-2.0
+    Modified 2026-12-12 for Stagehand.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Marionette laptop pose</title>
+<title>Stagehand laptop pose</title>
 <link rel="stylesheet" href="style.css">
 <style>
     /* The second iPhone Duo promo: one phrase and the half-open device. Same field, lockup and type
        as promo.html; one unit is 1/886 of the width. */
     .canvas { --u: calc(100vw / 886); display: flex; flex-direction: column; align-items: center; padding: calc(var(--u) * 104) 0 calc(var(--u) * 112); }
-    .phrase { margin-top: calc(var(--u) * 150); text-align: center; font-size: calc(var(--u) * 92); font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; }
+    .phrase { white-space: pre-line; margin-top: calc(var(--u) * 150); text-align: center; font-size: calc(var(--u) * 92); font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; }
     .pose { margin-top: auto; margin-bottom: auto; width: calc(var(--u) * 800); }
-    .pose img { display: block; width: 100%; height: auto; filter: drop-shadow(0 calc(var(--u) * 30) calc(var(--u) * 40) rgba(40, 0, 12, 0.5)); }
+    .pose img { display: block; width: 100%; height: auto; filter: drop-shadow(0 calc(var(--u) * 30) calc(var(--u) * 40) rgba(7, 5, 47, 0.5)); }
+    @media (min-aspect-ratio: 3/5) {
+        .canvas { padding: calc(var(--u) * 56) 0; }
+        .phrase { margin-top: calc(var(--u) * 60); }
+        .pose { width: calc(var(--u) * 740); }
+    }
 </style>
 </head>
 <body>
@@ -27,9 +33,9 @@
 <script>
     // laptop.html?phrase=…    ("|" breaks the line)
     // captures/duo/laptop-pose.png is the half-open device cut out of DeviceHub's window.
-    const options = Store.parameters({ phrase: "Use your phone as|a tiny laptop" });
-    document.getElementById("lockup").innerHTML = Store.iconSVG() + "<span>Marionette</span>";
-    document.getElementById("phrase").innerHTML = options.phrase.split("|").map(line => line.replace("&", "&amp;")).join("<br>");
+    const options = Store.parameters({ phrase: "Fold your phone|into a laptop." });
+    document.getElementById("lockup").innerHTML = Store.iconSVG() + "<span>Stagehand</span>";
+    document.getElementById("phrase").textContent = options.phrase.replaceAll("|", "\n");
     document.getElementById("pose").src = Store.capture("duo", "laptop-pose");
 </script>
 </body>

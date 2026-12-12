@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 import CLibSSH2
 import CryptoKit
@@ -181,7 +182,7 @@ public final class SSHSession: @unchecked Sendable {
 
     private init(transport: any SSHTransport) {
         self.transport = transport
-        queue = DispatchQueue(label: "llc.turing.SwiftSSH2.session")
+        queue = DispatchQueue(label: "app.stagehand.remotedesktop.SwiftSSH2.session")
     }
 
     deinit {
@@ -234,7 +235,7 @@ public final class SSHSession: @unchecked Sendable {
     private func start() async throws {
         try await onQueue { session in
             let abstract = Unmanaged.passUnretained(session).toOpaque()
-            guard let created = marionette_ssh2_session_init(abstract) else {
+            guard let created = stagehand_ssh2_session_init(abstract) else {
                 throw SSHError.library(code: -6, message: "libssh2 could not allocate a session")
             }
             session.session = created
@@ -591,7 +592,7 @@ public final class SSHSession: @unchecked Sendable {
             let status: Int32
             switch method {
             case .password(let password):
-                status = marionette_ssh2_userauth_password(pointer, username, password)
+                status = stagehand_ssh2_userauth_password(pointer, username, password)
             case .privateKey(let key, let passphrase):
                 status = key.withUnsafeBytes { bytes in
                     libssh2_userauth_publickey_frommemory(
@@ -623,7 +624,7 @@ public final class SSHSession: @unchecked Sendable {
                     )
                 }
             case .keyboardInteractive:
-                status = marionette_ssh2_userauth_keyboard_interactive(pointer, username) { name, nameLength, instruction, instructionLength, count, prompts, responses, abstract in
+                status = stagehand_ssh2_userauth_keyboard_interactive(pointer, username) { name, nameLength, instruction, instructionLength, count, prompts, responses, abstract in
                     guard let owner = abstract?.pointee, count > 0, let prompts, let responses else { return }
                     let session = Unmanaged<SSHSession>.fromOpaque(owner).takeUnretainedValue()
                     func text(_ pointer: UnsafePointer<CChar>?, _ length: Int32) -> String {
@@ -693,7 +694,7 @@ public final class SSHSession: @unchecked Sendable {
                 Task { await orphan.close() }
             })) { session -> Step<LibraryPointer> in
                 guard let pointer = session.session else { return .failed(.disconnected) }
-                if let channel = marionette_ssh2_channel_direct_tcpip(pointer, host, Int32(port), "127.0.0.1", 0, Self.tunnelWindow) {
+                if let channel = stagehand_ssh2_channel_direct_tcpip(pointer, host, Int32(port), "127.0.0.1", 0, Self.tunnelWindow) {
                     return .done(LibraryPointer(raw: channel))
                 }
                 let code = session.lastError()
@@ -721,14 +722,14 @@ public final class SSHSession: @unchecked Sendable {
     public func run(_ command: String) async throws -> CommandResult {
         let pointer = try await perform(abandonable: false) { session -> Step<LibraryPointer> in
             guard let pointer = session.session else { return .failed(.disconnected) }
-            if let channel = marionette_ssh2_channel_open_session(pointer) { return .done(LibraryPointer(raw: channel)) }
+            if let channel = stagehand_ssh2_channel_open_session(pointer) { return .done(LibraryPointer(raw: channel)) }
             let code = session.lastError()
             return code == LIBSSH2_ERROR_EAGAIN ? .again : .failed(.channelRefused(session.lastErrorMessage()))
         }
         let channel = SSHChannel(session: self, channel: pointer)
         do {
             try await perform(abandonable: false) { session -> Step<Void> in
-                let status = marionette_ssh2_channel_exec(pointer.raw, command)
+                let status = stagehand_ssh2_channel_exec(pointer.raw, command)
                 if status == LIBSSH2_ERROR_EAGAIN { return .again }
                 return status == 0 ? .done(()) : .failed(.channelRefused(session.lastErrorMessage()))
             }
@@ -801,7 +802,7 @@ public final class SSHSession: @unchecked Sendable {
         guard wasOpen else { return }
         _ = try? await perform(abandonable: false) { session -> Step<Void> in
             guard let pointer = session.session, session.transportEnded == nil else { return .done(()) }
-            return marionette_ssh2_session_disconnect(pointer, "bye") == LIBSSH2_ERROR_EAGAIN ? .again : .done(())
+            return stagehand_ssh2_session_disconnect(pointer, "bye") == LIBSSH2_ERROR_EAGAIN ? .again : .done(())
         }
         let (tasks, continuation) = (try? await onQueue { session -> ([Task<Void, Never>], AsyncStream<Data>.Continuation?) in
             if let pointer = session.session {

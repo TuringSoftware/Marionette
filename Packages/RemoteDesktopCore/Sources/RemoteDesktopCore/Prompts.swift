@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: Apache-2.0
+// Modified 2026-12-12 for Stagehand.
 
 /// A question a back end needs answered before it can continue connecting.
 public enum SessionPrompt: Sendable, Hashable {
@@ -148,7 +149,7 @@ public enum PromptResponse: Sendable, Hashable {
     case cancel
 }
 
-/// Answers a back end's questions. Implemented above the back ends (MarionetteKit), where saved secrets and
+/// Answers a back end's questions. Implemented above the back ends (StagehandKit), where saved secrets and
 /// the user interface live. Called at most one prompt at a time per connection attempt.
 public protocol PromptHandler: Sendable {
     func resolve(_ prompt: SessionPrompt) async -> PromptResponse

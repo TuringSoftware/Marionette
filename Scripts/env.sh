@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: Apache-2.0
+# Modified 2026-12-12 for Stagehand.
 #
 # Reads and writes .env, the git-ignored file of local settings that scripts and agent skills share
 # (.env.example lists the keys). Values are never printed, so an agent can run this without a
@@ -8,7 +9,7 @@
 #
 #   Scripts/env.sh check KEY…                    whether each is set, and whether a path exists
 #   Scripts/env.sh set KEY VALUE                 saves VALUE; an empty VALUE clears the key
-#   Scripts/env.sh set MARIONETTE_DEVICE --connected [model]
+#   Scripts/env.sh set STAGEHAND_DEVICE --connected [model]
 #                                                saves the reachable iPhone or iPad (whose model name
 #                                                contains [model], when several are)
 #   Scripts/env.sh load                          KEY=value pairs, NUL-separated, for a script to export
@@ -16,7 +17,7 @@
 # A variable already set in the environment wins over the file. Values are literal: no quotes and no
 # expansion, except a leading ~/ for the home folder. `set` saves a file's path as an absolute one; a
 # relative path written into the file by hand is taken from the root of the clone.
-# MARIONETTE_ENV_FILE names another file.
+# STAGEHAND_ENV_FILE names another file.
 #
 # To load the settings, from bash:
 #   while IFS= read -r -d '' setting; do export "$setting"; done < <(Scripts/env.sh load)
@@ -24,11 +25,11 @@
 #   for setting in ${(0)"$(Scripts/env.sh load)"}; do export "$setting"; done
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-file="${MARIONETTE_ENV_FILE:-$root/.env}"
-path_keys=" MARIONETTE_DEVELOPMENT_PROFILE MARIONETTE_DISTRIBUTION_PROFILE MARIONETTE_ASC_KEY "
+file="${STAGEHAND_ENV_FILE:-$root/.env}"
+path_keys=" STAGEHAND_DEVELOPMENT_PROFILE STAGEHAND_DISTRIBUTION_PROFILE STAGEHAND_ASC_KEY "
 
 usage() { sed -n '9,14p' "$0" | sed 's/^# //' >&2; exit 2; }
-valid_key() { [[ "$1" =~ ^MARIONETTE_[A-Z0-9_]+$ ]] || { echo "Not a setting name: $1" >&2; exit 2; }; }
+valid_key() { [[ "$1" =~ ^STAGEHAND_[A-Z0-9_]+$ ]] || { echo "Not a setting name: $1" >&2; exit 2; }; }
 
 # The value of KEY in the file, empty if absent. The last line for a key wins, as it would in a shell.
 from_file() {
@@ -51,7 +52,7 @@ value_of() {
 
 save() {  # save KEY VALUE
     if [[ ! -f "$file" ]]; then
-        (umask 077; if [[ -f "$root/.env.example" && -z "${MARIONETTE_ENV_FILE:-}" ]]; then cp "$root/.env.example" "$file"; else : >"$file"; fi)
+        (umask 077; if [[ -f "$root/.env.example" && -z "${STAGEHAND_ENV_FILE:-}" ]]; then cp "$root/.env.example" "$file"; else : >"$file"; fi)
         echo "Created $(basename "$file")"
     fi
     # The copy sits beside the file so that the move replaces it in one step; it must not outlive an
@@ -85,7 +86,7 @@ connected_device() {  # connected_device [model]
         if [[ "$count" -eq 0 ]]; then
             echo "No reachable device${1:+ whose model contains \"$1\"}. Connect it, unlock it and try again." >&2
         else
-            echo "Several reachable devices; name one by model: Scripts/env.sh set MARIONETTE_DEVICE --connected <model>" >&2
+            echo "Several reachable devices; name one by model: Scripts/env.sh set STAGEHAND_DEVICE --connected <model>" >&2
             cut -f2 <<<"$devices" | sed 's/^/    /' >&2
         fi
         exit 1
@@ -99,7 +100,7 @@ command="${1:-}"
 case "$command" in
     load)
         [[ -f "$file" ]] || exit 0
-        awk -F= '/^MARIONETTE_[A-Z0-9_]+=/ { print $1 }' "$file" | sort -u | while read -r key; do
+        awk -F= '/^STAGEHAND_[A-Z0-9_]+=/ { print $1 }' "$file" | sort -u | while read -r key; do
             [[ -n "${!key:-}" ]] && continue
             value="$(value_of "$key")"
             if [[ -n "$value" ]]; then printf '%s=%s\0' "$key" "$value"; fi
@@ -109,7 +110,7 @@ case "$command" in
         [[ $# -ge 1 && $# -le 3 ]] || usage
         valid_key "$1"
         if [[ "${2:-}" == --connected ]]; then
-            [[ "$1" == MARIONETTE_DEVICE ]] || { echo "--connected is only for MARIONETTE_DEVICE." >&2; exit 2; }
+            [[ "$1" == STAGEHAND_DEVICE ]] || { echo "--connected is only for STAGEHAND_DEVICE." >&2; exit 2; }
             device="$(connected_device "${3:-}")"
             save "$1" "$device"
         else

@@ -1,11 +1,11 @@
 ---
 name: live-testing
-description: Run Marionette's tests, marionettectl or the app against a real Mac or VNC server without leaking the machine's details or disturbing it. Use it whenever a task connects to a real computer - live package tests, live UI tests, a marionettectl session, a proxy capture, or checking a fix against a Mac - and when a live test fails for reasons that may lie in the test machine.
+description: Run Stagehand's tests, stagehandctl or the app against a real Mac or VNC server without leaking the machine's details or disturbing it. Use it whenever a task connects to a real computer - live package tests, live UI tests, a stagehandctl session, a proxy capture, or checking a fix against a Mac - and when a live test fails for reasons that may lie in the test machine.
 ---
 
 # Live testing
 
-What to run is in [Docs/testing.md](../../../Docs/testing.md) ("Live tests", "marionettectl",
+What to run is in [Docs/testing.md](../../../Docs/testing.md) ("Live tests", "stagehandctl",
 "Debugging against a Mac"); what the machines need is in
 [Docs/test-machines.md](../../../Docs/test-machines.md). Read both. This page is how to do it safely.
 
@@ -16,9 +16,9 @@ conversation, in a file in the repository, or in a commit.
 
 - Never ask for them in the conversation. Ask the person to run `Scripts/set-test-host.sh [profile]`
   in their own terminal, and to tell you only the profile name.
-- `Scripts/with-test-host.sh` without `--profile` uses `MARIONETTE_TEST_HOST_PROFILE` from `.env`
-  (`Scripts/env.sh check MARIONETTE_TEST_HOST_PROFILE`). When the person names the profile to use
-  from now on, save it with `Scripts/env.sh set MARIONETTE_TEST_HOST_PROFILE <name>`. Only the
+- `Scripts/with-test-host.sh` without `--profile` uses `STAGEHAND_TEST_HOST_PROFILE` from `.env`
+  (`Scripts/env.sh check STAGEHAND_TEST_HOST_PROFILE`). When the person names the profile to use
+  from now on, save it with `Scripts/env.sh set STAGEHAND_TEST_HOST_PROFILE <name>`. Only the
   name goes in `.env`; the machine's details stay in the keychain.
 - Run every command that needs them through `Scripts/with-test-host.sh [--profile NAME]`. Never read
   the keychain items yourself.
@@ -42,7 +42,7 @@ A Mac serves one viewer in High Performance, and every simulator shares this Mac
   in a simulator, a High Performance test will land in Standard: wait, or say so, rather than report
   a regression.
 - Keep runs short, run long ones in the background with their output in a file, and give every
-  `marionettectl` run a `--timeout`. A hung live run otherwise holds the Mac for good.
+  `stagehandctl` run a `--timeout`. A hung live run otherwise holds the Mac for good.
 - Check a background run every 10 minutes. `swift test` holds its output back when it writes to a
   file, so a log that stops growing does not say which test hangs: `sample <pid> 1` on the
   `swiftpm-testing-helper` process does. A thread waiting in `recv` means the machine stopped
@@ -78,7 +78,7 @@ Rule these out before changing code:
 |---|---|
 | High Performance test ran in Standard | another session holds the UDP ports, or the host is overloaded |
 | Timeouts in several unrelated tests | host load; run the test again alone |
-| A drag test presses on the wrong thing | the desktop changed; take a `marionettectl screenshot` and compare with test-machines.md |
+| A drag test presses on the wrong thing | the desktop changed; take a `stagehandctl screenshot` and compare with test-machines.md |
 | The second account's login is refused | it is not in the Screen Sharing access group |
 | Session select is not offered | the second account is the one at the console |
 | First connection to a real Mac is slow | it was asleep |
