@@ -19,7 +19,7 @@ kind="${1:-}"
 profile="${2:-}"
 device="${3:-}"
 [[ ( "$kind" == development || "$kind" == app-store ) && -n "$profile" ]] || {
-    sed -n '9,10p' "$0" | sed 's/^# //' >&2; exit 2; }
+    sed -n '/^#   Scripts\//,/^#$/s/^# //p' "$0" >&2; exit 2; }
 fail() { echo "The $kind profile $*" >&2; exit 1; }
 [[ -f "$profile" ]] || fail "is not where its path says."
 

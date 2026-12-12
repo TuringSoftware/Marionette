@@ -37,7 +37,7 @@ out="Artifacts/app-store"
 tool="$out/.build/picture"
 document="Monday planning.rtf"
 
-usage() { sed -n '5,30p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed '1,/^#$/d; /^set -/,$d; s/^# \{0,1\}//' "$0" >&2; exit 2; }
 
 picture() {
     if [[ ! -x "$tool" || "$kit/picture.swift" -nt "$tool" ]]; then

@@ -28,7 +28,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 file="${STAGEHAND_ENV_FILE:-$root/.env}"
 path_keys=" STAGEHAND_DEVELOPMENT_PROFILE STAGEHAND_DISTRIBUTION_PROFILE STAGEHAND_ASC_KEY "
 
-usage() { sed -n '9,14p' "$0" | sed 's/^# //' >&2; exit 2; }
+usage() { sed -n '/^#   Scripts\//,/^#$/s/^# //p' "$0" >&2; exit 2; }
 valid_key() { [[ "$1" =~ ^STAGEHAND_[A-Z0-9_]+$ ]] || { echo "Not a setting name: $1" >&2; exit 2; }; }
 
 # The value of KEY in the file, empty if absent. The last line for a key wins, as it would in a shell.

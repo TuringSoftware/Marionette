@@ -22,7 +22,7 @@ set -euo pipefail
 scripts="$(cd "$(dirname "$0")" && pwd)"
 bundle_id="app.stagehand.remotedesktop"
 
-usage() { sed -n '8,11p' "$0" | sed 's/^# //' >&2; exit 2; }
+usage() { sed -n '/^#   Scripts\//,/^#$/s/^# //p' "$0" >&2; exit 2; }
 fail() { echo "error: $*" >&2; exit 1; }
 
 while IFS= read -r -d '' setting; do export "$setting"; done < <("$scripts/env.sh" load)
