@@ -357,28 +357,44 @@ public protocol CurtainControl: Sendable {
 // MARK: - Statistics
 
 public struct SessionStatistics: Sendable, Hashable {
+    /// When the source measured the sample, before delivery to the UI.
+    public var measuredAt: ContinuousClock.Instant?
     public var framesPerSecond: Double?
     /// Received payload, bits per second.
     public var bitrate: Double?
     /// Fraction of media packets lost, 0...1.
     public var packetLoss: Double?
+    /// RTP interarrival jitter of the video stream.
+    public var jitter: Duration?
+    /// Longest interval between consecutive received pictures in the last second.
+    public var longestFrameGap: Duration?
     public var roundTripTime: Duration?
+    /// Mean elapsed time per successfully decoded picture in this sample.
+    public var decodeTime: Duration?
     /// Time from arrival to ready-to-present.
     public var decodeLatency: Duration?
     public var videoCodec: String?
 
     public init(
+        measuredAt: ContinuousClock.Instant? = nil,
         framesPerSecond: Double? = nil,
         bitrate: Double? = nil,
         packetLoss: Double? = nil,
+        jitter: Duration? = nil,
+        longestFrameGap: Duration? = nil,
         roundTripTime: Duration? = nil,
+        decodeTime: Duration? = nil,
         decodeLatency: Duration? = nil,
         videoCodec: String? = nil
     ) {
+        self.measuredAt = measuredAt
         self.framesPerSecond = framesPerSecond
         self.bitrate = bitrate
         self.packetLoss = packetLoss
+        self.jitter = jitter
+        self.longestFrameGap = longestFrameGap
         self.roundTripTime = roundTripTime
+        self.decodeTime = decodeTime
         self.decodeLatency = decodeLatency
         self.videoCodec = videoCodec
     }

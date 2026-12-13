@@ -144,6 +144,55 @@ private func expected(width: Int, height: Int, generation: (Int, Int) -> Int = {
         await session.disconnect()
     }
 
+    @Test func standardStatisticsCountOnlyPixelUpdates() async throws {
+        let transport = ScriptedMacTransport()
+        let session = try await AppleScreenSharingBackend().connect(request(transport))
+        #expect(session.capabilities.statistics.isAvailable)
+        let core = try #require((session as? ARDSession)?.core)
+        let display = try #require(session.layout.displays.first)
+        let frames = session.frames(for: display.id)
+        _ = await frames.next()
+        let before = core.shared.withLock { $0.standardVideo }
+        transport.latest.sendCursorPosition(x: 10, y: 8)
+        transport.latest.repaint(x: 8, y: 4, width: 16, height: 10, generation: 1)
+        _ = await frames.next()
+        transport.latest.repaint(x: 4, y: 8, width: 16, height: 10, generation: 2)
+        _ = await frames.next()
+        let after = core.shared.withLock { $0.standardVideo }
+        let now = ContinuousClock.now
+        let moving = after.sample(since: before, from: now - .seconds(2), to: now)
+        #expect(moving.framesPerSecond == 1)
+        #expect((moving.bitrate ?? 0) > 0)
+        #expect(moving.videoCodec == "Zlib")
+        #expect((moving.decodeTime ?? .zero) > .zero)
+        #expect(moving.jitter == nil && moving.packetLoss == nil)
+        let idle = after.sample(since: after, from: now, to: now + .seconds(2))
+        #expect(idle.framesPerSecond == 0)
+        #expect(idle.bitrate == 0)
+        #expect(idle.longestFrameGap == nil)
+        #expect(idle.decodeTime == nil)
+        await session.disconnect()
+    }
+
+    @Test func decodeTimeAveragesOnlyNewPictures() {
+        var timing = DecodeTiming()
+        timing.record(.milliseconds(30))
+        let baseline = timing
+        #expect(timing.mean(since: baseline) == nil)
+        timing.record(.milliseconds(2))
+        timing.record(.milliseconds(5))
+        #expect(timing.mean(since: baseline) == .milliseconds(3.5))
+    }
+
+    @Test func frameGapsExpireAndKeepBriefPausesVisible() {
+        var gaps = FrameGaps()
+        let start = ContinuousClock.now
+        for time in [0, 16, 96, 112] { gaps.received(at: start + .milliseconds(time)) }
+        #expect(gaps.longest(at: start + .milliseconds(200)) == .milliseconds(80))
+        #expect(gaps.longest(at: start + .milliseconds(1100)) == .milliseconds(16))
+        #expect(gaps.longest(at: start + .seconds(2)) == nil)
+    }
+
     @Test func aRepaintedRectangleChangesOnlyItsPixelsAndSaysWhere() async throws {
         let transport = ScriptedMacTransport()
         let session = try await AppleScreenSharingBackend().connect(request(transport))

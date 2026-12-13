@@ -63,6 +63,8 @@ actor ARDEngine {
 
     private var framebuffer: Framebuffer?
     private var damage = DamageRegion()
+    private var updateDecodeTime = Duration.zero
+    private var updateCodec: String?
     private var quality: QualityPreset
     private var selection: UInt32??
 
@@ -305,6 +307,18 @@ actor ARDEngine {
         case .updateBegan, .bell, .cutText:
             if case .bell = event { core.events.send(.notice(.bell)) }
         case .updateEnded:
+            // A framebuffer update can span displays and rectangles. A retry of publishDamage
+            // must not count it again, and a cursor or a new table alone is not a picture.
+            if let codec = updateCodec {
+                core.shared.withLock { shared in
+                    shared.standardVideo.pictures += 1
+                    shared.standardVideo.decode.record(updateDecodeTime)
+                    shared.standardVideo.codec = codec
+                    shared.standardVideo.gaps.received(at: .now)
+                }
+                updateDecodeTime = .zero
+                updateCodec = nil
+            }
             publishDamage()
         case .status(let status):
             handle(status)
@@ -358,11 +372,13 @@ actor ARDEngine {
     private func handle(_ rectangle: Rectangle) async throws {
         guard let core else { return }
         let header = rectangle.header
-        if mode == .standard, !hasServerLayout, layout == nil {
+        if mode == .standard {
             switch rectangle.body {
-            case .raw, .zlib, .adaptive:
+            case .raw(let data), .zlib(let data), .adaptive(let data):
+                // A single update can take several samples to arrive.
+                core.shared.withLock { $0.standardVideo.bytes += data.count }
                 // Pixels before any layout: a server that sends none. Its framebuffer is one screen.
-                try await assumeLayoutIfNoneCame()
+                if !hasServerLayout, layout == nil { try await assumeLayoutIfNoneCame() }
             default:
                 break
             }
@@ -402,9 +418,13 @@ actor ARDEngine {
         case .mediaStream(let body):
             try await handle(try MediaReply.parse(body))
         case .raw(let pixels):
+            guard mode == .standard else { return }
             try writePixels(to: header) { framebuffer, rect in try framebuffer.write(pixels, to: rect) }
+            if header.width > 0, header.height > 0 { updateCodec = "Raw" }
         case .zlib(let chunk):
+            guard mode == .standard else { return }
             try writePixels(to: header) { framebuffer, rect in try framebuffer.writeZlib(chunk, to: rect) }
+            if header.width > 0, header.height > 0 { updateCodec = "Zlib" }
         case .adaptive(let body):
             try writeAdaptive(body, to: header)
         case .zrle:
@@ -435,7 +455,9 @@ actor ARDEngine {
         guard let framebuffer else { throw ARDError.protocolViolation("pixels arrived before a display layout") }
         let rect = PixelRect(x: Int(header.x), y: Int(header.y), width: Int(header.width), height: Int(header.height))
         do {
+            let start = ContinuousClock.now
             try write(framebuffer, rect)
+            updateDecodeTime += ContinuousClock.now - start
         } catch {
             throw ARDError.protocolViolation("framebuffer update: \(error)")
         }
@@ -450,7 +472,12 @@ actor ARDEngine {
         guard let framebuffer else { throw ARDError.protocolViolation("pixels arrived before a display layout") }
         let rect = PixelRect(x: Int(header.x), y: Int(header.y), width: Int(header.width), height: Int(header.height))
         do {
-            if try framebuffer.writeAdaptive(body, to: rect) { damage.add(rect) }
+            let start = ContinuousClock.now
+            if try framebuffer.writeAdaptive(body, to: rect) {
+                updateDecodeTime += ContinuousClock.now - start
+                damage.add(rect)
+                updateCodec = "Adaptive"
+            }
         } catch {
             core?.note("Adaptive quality's picture could not be decoded (\(error)); going on at Full quality")
             quality = .full

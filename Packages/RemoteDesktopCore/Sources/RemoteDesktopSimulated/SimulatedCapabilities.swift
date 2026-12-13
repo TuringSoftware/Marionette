@@ -53,7 +53,7 @@ extension SimulatedSessionCore {
         capabilities.curtain = isHighPerformance
             ? .unavailable(.requiresMode(.standard))
             : .available(SimulatedCurtain(core: self, isCurtained: false))
-        capabilities.statistics = .available(SimulatedStatistics(core: self))
+        if scenario.providesStatistics { capabilities.statistics = .available(SimulatedStatistics(core: self)) }
         if scenario.touchContacts == 0 {
             capabilities.touch = .unavailable(.notSupportedByServer)
         } else if options.controlMode == .observe {
@@ -192,12 +192,16 @@ struct SimulatedStatistics: SessionStatisticsSource {
                     let wobble = sin(tick / 3)
                     continuation.yield(
                         SessionStatistics(
+                            measuredAt: .now,
                             framesPerSecond: frameRate,
                             bitrate: isHighPerformance ? 24_000_000 + wobble * 4_000_000 : 1_500_000 + wobble * 500_000,
                             packetLoss: isHighPerformance ? 0.001 : nil,
+                            jitter: isHighPerformance ? .milliseconds(3 + wobble) : nil,
+                            longestFrameGap: frameRate > 0 ? .seconds(1 / frameRate) : nil,
                             roundTripTime: .milliseconds(Int(4 + wobble * 2)),
+                            decodeTime: .milliseconds(isHighPerformance ? 4.2 : 1.6),
                             decodeLatency: .milliseconds(isHighPerformance ? 6 : 2),
-                            videoCodec: isHighPerformance ? "HEVC 4:4:4" : nil
+                            videoCodec: isHighPerformance ? "HEVC 4:4:4" : "Adaptive"
                         )
                     )
                     tick += 1

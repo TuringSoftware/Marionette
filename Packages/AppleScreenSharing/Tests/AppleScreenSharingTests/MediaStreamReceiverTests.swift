@@ -326,6 +326,43 @@ final class FakeMac {
 }
 
 @Suite struct MediaStreamReceiverTests {
+    @Test func idleDisplaysDoNotHideMotionAndNewReceiversStartFresh() async throws {
+        let mac = try await FakeMac()
+        defer { mac.receiver.stop() }
+        let replacement = try await FakeMac()
+        defer { replacement.receiver.stop() }
+        var baseline = ARDStatistics.Baseline()
+        let start = ContinuousClock.now
+        func sample(_ receiver: MediaStreamReceiver, _ second: Int, _ pictures: Int) -> SessionStatistics? {
+            var moving = MediaLegStatistics()
+            moving.codec = .hevc
+            moving.lastAuthenticPacket = start + .seconds(second)
+            moving.pictures = pictures
+            moving.packets = pictures
+            moving.jitter = .milliseconds(2)
+            var idle = MediaLegStatistics()
+            idle.codec = .hevc
+            idle.jitter = .milliseconds(50)
+            if second == 5 { idle.waitingForRestartSince = start }
+            return baseline.sample(
+                receiver: receiver, legs: [idle, moving],
+                decode: DecodeTiming(), hdr: nil, at: start + .seconds(second), since: start, timing: SessionTiming()
+            )
+        }
+        #expect(sample(mac.receiver, 0, 10) == nil)
+        let active = sample(mac.receiver, 1, 70)
+        #expect(active?.framesPerSecond == 60)
+        #expect(active?.videoCodec == "HEVC")
+        #expect(active?.jitter == .milliseconds(2))
+        let idle = sample(mac.receiver, 2, 70)
+        #expect(idle?.framesPerSecond == 0)
+        #expect(idle?.jitter == nil)
+        #expect(sample(replacement.receiver, 3, 3) == nil)
+        #expect(sample(replacement.receiver, 4, 33)?.framesPerSecond == 30)
+        #expect(sample(replacement.receiver, 5, 63)?.framesPerSecond == 0)
+        #expect(sample(replacement.receiver, 15, 363)?.framesPerSecond == 0)
+    }
+
     @Test func picturesAreDeliveredInOrderAndEachIsAcknowledgedOnceDecoded() async throws {
         let mac = try await FakeMac()
         defer { mac.receiver.stop() }

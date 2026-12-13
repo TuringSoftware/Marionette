@@ -664,6 +664,7 @@ public final class ARDSession: RemoteSession {
 
     public func resume() async {
         if core.setSuspended(false) {
+            core.shared.withLock { $0.mediaReceiver }?.resetFrameGaps()
             await engine.resumeMedia()
         }
     }
@@ -720,7 +721,7 @@ public final class ARDSession: RemoteSession {
             capabilities.quality = .unavailable(.requiresMode(.standard))
         } else {
             capabilities.audio = .unavailable(core.info.isTunnelled ? .tunnelled : .requiresMode(.highPerformance))
-            capabilities.statistics = .unavailable(.requiresMode(.highPerformance))
+            capabilities.statistics = .available(StandardStatistics(core: core))
             capabilities.highDynamicRange = .unavailable(.requiresMode(.highPerformance))
             capabilities.quality = .available(ARDQuality(engine: engine))
         }
@@ -859,7 +860,43 @@ final class ARDAudio: AudioOutput {
     }
 }
 
-final class ARDStatistics: SessionStatisticsSource {
+/// Cumulative so each statistics subscriber can sample independently.
+struct DecodeTiming: Sendable {
+    private var elapsed = Duration.zero
+    private var count = 0
+
+    mutating func record(_ duration: Duration) {
+        elapsed += duration
+        count += 1
+    }
+
+    func mean(since previous: Self) -> Duration? {
+        let pictures = count - previous.count
+        return pictures > 0 ? (elapsed - previous.elapsed) / pictures : nil
+    }
+}
+
+struct StandardVideoCounters: Sendable {
+    var pictures = 0
+    var bytes = 0
+    var codec: String?
+    var gaps = FrameGaps()
+    var decode = DecodeTiming()
+
+    func sample(since previous: Self, from start: ContinuousClock.Instant, to end: ContinuousClock.Instant) -> SessionStatistics {
+        let elapsed = (end - start) / .seconds(1)
+        return SessionStatistics(
+            measuredAt: .now,
+            framesPerSecond: Double(pictures - previous.pictures) / elapsed,
+            bitrate: Double(bytes - previous.bytes) * 8 / elapsed,
+            longestFrameGap: gaps.longest(at: end),
+            decodeTime: decode.mean(since: previous.decode),
+            videoCodec: codec
+        )
+    }
+}
+
+final class StandardStatistics: SessionStatisticsSource {
     private weak let core: ARDSessionCore?
 
     init(core: ARDSessionCore) {
@@ -868,40 +905,116 @@ final class ARDStatistics: SessionStatisticsSource {
 
     func statistics() -> AsyncStream<SessionStatistics> {
         AsyncStream { continuation in
+            guard let initial = core?.shared.withLock({ $0.standardVideo }) else {
+                continuation.finish()
+                return
+            }
+            let start = ContinuousClock.now
             let task = Task { [weak core] in
-                var previous: [MediaLegStatistics] = []
+                var previous = initial
+                var last = start
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(1)) } catch { break }
-                    guard let core, let (receiver, legs) = core.shared.withLock({ shared in shared.mediaReceiver.map { ($0, shared.legDisplays.count) } }) else { break }
-                    let current = (0..<legs).map { receiver.videoStatistics(leg: $0) }
-                    // Every leg's figures, summed or the worst of them: the session is as smooth as
-                    // its slowest display and as lossy as its lossiest.
-                    var framesPerSecond: Double?
-                    var bits = 0.0
-                    var loss: Double?
-                    for (leg, now) in current.enumerated() {
-                        let before = leg < previous.count ? previous[leg] : MediaLegStatistics()
-                        // A new stream starts its counters again; that second says nothing.
-                        guard now.packets >= before.packets else { continue }
-                        let expected = now.expectedPackets - before.expectedPackets
-                        let arrived = now.packets - before.packets
-                        framesPerSecond = min(framesPerSecond ?? .infinity, Double(now.pictures - before.pictures))
-                        bits += Double(now.bytes - before.bytes) * 8
-                        // A straggler can make a second look better than perfect; never below zero.
-                        if expected > 0 { loss = max(loss ?? 0, min(1, max(0, 1 - Double(arrived) / Double(expected)))) }
-                    }
-                    continuation.yield(SessionStatistics(
-                        framesPerSecond: framesPerSecond ?? 0,
-                        bitrate: bits,
-                        packetLoss: loss,
-                        roundTripTime: nil,
-                        decodeLatency: nil,
-                        videoCodec: current.first?.codec.map { codec in
-                            guard codec == .hevc else { return "H.264" }
-                            return core.shared.withLock { $0.layout.displays.contains(where: \.isHDR) } ? "HEVC 4:4:4 10-bit HDR" : "HEVC 4:4:4"
-                        }
-                    ))
+                    guard let current = core?.shared.withLock({ $0.state.isDisconnected ? nil : $0.standardVideo }) else { break }
+                    let now = ContinuousClock.now
+                    continuation.yield(current.sample(since: previous, from: last, to: now))
                     previous = current
+                    last = now
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
+final class ARDStatistics: SessionStatisticsSource {
+    private weak let core: ARDSessionCore?
+
+    init(core: ARDSessionCore) {
+        self.core = core
+    }
+
+    /// Counters belong to one receiver. An offer with different ports replaces it, and the
+    /// replacement can have higher packet counts even though its other counters started over.
+    struct Baseline {
+        private weak var receiver: MediaStreamReceiver?
+        private var previous: [MediaLegStatistics] = []
+        private var previousDecode = DecodeTiming()
+        private var last = ContinuousClock.now
+
+        mutating func sample(
+            receiver: MediaStreamReceiver, legs current: [MediaLegStatistics], decode: DecodeTiming,
+            hdr: Bool?, at time: ContinuousClock.Instant, since epoch: ContinuousClock.Instant, timing: SessionTiming
+        ) -> SessionStatistics? {
+            defer {
+                self.receiver = receiver
+                previous = current
+                previousDecode = decode
+                last = time
+            }
+            guard self.receiver === receiver, previous.count == current.count, time > last else { return nil }
+            let elapsed = (time - last) / .seconds(1)
+            var framesPerSecond: Double?
+            var bits = 0.0
+            var loss: Double?
+            var jitter: Duration?
+            for (now, before) in zip(current, previous) {
+                let expected = now.expectedPackets - before.expectedPackets
+                let arrived = now.packets - before.packets
+                if arrived > 0, let value = now.jitter { jitter = max(jitter ?? .zero, value) }
+                // A still display gets no pictures but continues to send authenticated reports.
+                let health = now.health(at: time, since: epoch, silenceLimit: timing.mediaSilenceLimit, repairLimit: timing.mediaRepairLimit)
+                if now.pictures > before.pictures || now.waitingForRestartSince != nil || arrived > 0 || health != .healthy {
+                    framesPerSecond = min(framesPerSecond ?? .infinity, Double(now.pictures - before.pictures) / elapsed)
+                }
+                bits += Double(now.bytes - before.bytes) * 8
+                // A straggler can make a second look better than perfect; never below zero.
+                if expected > 0 { loss = max(loss ?? 0, min(1, max(0, 1 - Double(arrived) / Double(expected)))) }
+            }
+            return SessionStatistics(
+                measuredAt: .now,
+                framesPerSecond: framesPerSecond ?? 0,
+                bitrate: bits / elapsed,
+                packetLoss: loss,
+                jitter: jitter,
+                longestFrameGap: current.compactMap(\.longestFrameGap).max(),
+                decodeTime: decode.mean(since: previousDecode),
+                videoCodec: current.first?.codec.flatMap { codec in
+                    guard current.allSatisfy({ $0.codec == codec }) else { return nil }
+                    guard codec == .hevc else { return "H.264" }
+                    guard let hdr else { return "HEVC" }
+                    return hdr ? "HEVC 4:4:4 10-bit HDR" : "HEVC 4:4:4"
+                }
+            )
+        }
+    }
+
+    func statistics() -> AsyncStream<SessionStatistics> {
+        AsyncStream { continuation in
+            let task = Task { [weak core] in
+                guard let timing = core?.timing else { continuation.finish(); return }
+                var baseline = Baseline()
+                var started = false
+                while !Task.isCancelled {
+                    guard let (ended, receiver, decode, epoch, displays) = core?.shared.withLock({ shared in
+                        (shared.state.isDisconnected, shared.mediaReceiver, shared.videoDecode, shared.mediaWatchEpoch, shared.layout.displays)
+                    }), !ended else { break }
+                    var sample: SessionStatistics?
+                    if let receiver {
+                        let legs = (0..<receiver.videoLegCount).map { receiver.videoStatistics(leg: $0) }
+                        let formats = Set(displays.map(\.isHDR))
+                        sample = baseline.sample(
+                            receiver: receiver, legs: legs, decode: decode, hdr: formats.count == 1 ? formats.first : nil,
+                            at: .now, since: epoch, timing: timing
+                        )
+                    } else {
+                        baseline = Baseline()
+                    }
+                    // Leave a gap while a replacement receiver establishes its own counters.
+                    if started { continuation.yield(sample ?? SessionStatistics(measuredAt: .now)) }
+                    started = true
+                    do { try await Task.sleep(for: .seconds(1)) } catch { break }
                 }
                 continuation.finish()
             }
