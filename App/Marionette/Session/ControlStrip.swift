@@ -246,6 +246,10 @@ struct ControlStrip: View {
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("quality-menu")
             }
+            if session.features.statistics.isAvailable {
+                Toggle("Performance Overlay", systemImage: "waveform.path.ecg", isOn: Binding(get: { session.showsPerformance }, set: session.setShowsPerformance))
+                    .accessibilityIdentifier("toggle-performance-overlay")
+            }
             if session.offersHDR {
                 // Screen Sharing's symbol for the same setting. Off and disabled where HDR cannot
                 // happen; the choice itself is kept for when it can.

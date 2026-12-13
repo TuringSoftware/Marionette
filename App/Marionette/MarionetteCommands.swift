@@ -161,6 +161,10 @@ struct MarionetteCommands: Commands {
                     }
                 }
             }
+            if let session, session.features.statistics.isAvailable {
+                Toggle("Performance Overlay", isOn: Binding(get: { session.showsPerformance }, set: session.setShowsPerformance))
+                    .accessibilityIdentifier("performance-overlay-command")
+            }
             if let session, session.offersHDR {
                 Toggle("High Dynamic Range", isOn: Binding(get: { session.isHDREnabled && session.isHDRAvailable }, set: { session.setHDREnabled($0) }))
                     .disabled(!session.isHDRAvailable)

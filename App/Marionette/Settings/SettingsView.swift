@@ -64,6 +64,10 @@ struct SettingsView: View {
                 } header: {
                     Text("Clipboard Sharing")
                 }
+                Section("Display") {
+                    Toggle("Performance Overlay", isOn: $preferences.showsPerformance)
+                        .accessibilityIdentifier("performance-overlay-setting")
+                }
                 Section("About") {
                     LabeledContent("Version", value: version)
                     NavigationLink {
@@ -82,13 +86,14 @@ struct SettingsView: View {
             }
             .onAppear { preferences = SessionPreferences(defaults: environment.defaults) }
             .onChange(of: preferences) { _, new in
-                // Only the input settings are this screen's; the rest is written by sessions.
+                // Only the settings above are this screen's; the rest is written by sessions.
                 var stored = SessionPreferences(defaults: environment.defaults)
                 stored.defaultInputPanel = new.defaultInputPanel
                 stored.naturalScrolling = new.naturalScrolling
                 stored.pointerSpeed = new.pointerSpeed
                 stored.secondaryDisplayEdge = new.secondaryDisplayEdge
                 stored.clipboardMode = new.clipboardMode
+                stored.showsPerformance = new.showsPerformance
                 stored.save(to: environment.defaults)
             }
         }

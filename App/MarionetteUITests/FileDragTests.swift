@@ -21,6 +21,7 @@ final class FileDragTests: XCTestCase {
         XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
         let well = app.element("remote-drag-well").waitToExist()
+        XCTAssertFalse(app.buttons["performance-overlay"].exists)
         XCTAssertEqual(well.label, "Copy to \(device)")
         XCTAssertEqual(well.value as? String, "2 Items")
         XCTAssertFalse(app.buttons["transfer-indicator"].exists)
@@ -31,6 +32,7 @@ final class FileDragTests: XCTestCase {
         let target = well.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.8, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.5)
         XCTAssertTrue(well.waitForNonExistence(timeout: 5))
+        app.buttons["performance-overlay"].waitToExist()
 
         app.buttons["transfer-indicator"].waitToExist().tap()
         let saved = NSPredicate(format: "label CONTAINS %@", "Saved to Files")
