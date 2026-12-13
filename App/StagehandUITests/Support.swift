@@ -27,6 +27,11 @@ extension XCUIApplication {
 
     var remoteDisplay: XCUIElement { element("remote-display") }
 
+    /// StoreKit labels its purchase button with the price from Donations.storekit.
+    var donationButton: XCUIElement {
+        buttons.matching(NSPredicate(format: "label CONTAINS '9.99'")).firstMatch
+    }
+
     /// The Mac can fit at the same zoom in both orientations. Check the app window itself.
     func turnToLandscape() -> Bool {
         XCUIDevice.shared.orientation = .landscapeLeft

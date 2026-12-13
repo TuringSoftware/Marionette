@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-12 for Stagehand.
 
 import StoreKitTest
 import XCTest
@@ -72,8 +73,7 @@ final class SupportTests: XCTestCase {
         let app = XCUIApplication.stagehand(extra: ["-StagehandSessionCount", "5"])
         openSupportUs(app)
         app.element("donation").waitToExist()
-        // StoreKit draws the buy button; the price is the only name it has.
-        app.buttons.matching(NSPredicate(format: "label CONTAINS '9.99'")).firstMatch.waitToExist().tap()
+        app.donationButton.waitToExist().tap()
         app.element("support-thanks").waitToExist()
         XCTAssertFalse(app.element("donation").exists, "the thanks take the place of the offer")
         XCTAssertEqual(store.allTransactions().map(\.productIdentifier), ["app.stagehand.remotedesktop.one_time_donation"])

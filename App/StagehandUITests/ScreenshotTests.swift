@@ -427,7 +427,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     @MainActor
-    func testSupport() async throws {
+    func testSupport() throws {
         // The donation comes from the App Store, which the test session stands in for. What a test
         // buys stays in the simulator, and an app that finds the donation made never shows the tip.
         let store = try SKTestSession(configurationFileNamed: "Donations")
@@ -439,11 +439,11 @@ final class ScreenshotTests: XCTestCase {
         }
         capture("59-support-us") { app in
             libraryAction(app, "Support Us")
-            app.element("donation").waitToExist()
+            app.donationButton.waitToExist()
         }
-        _ = try await store.buyProduct(identifier: "app.stagehand.remotedesktop.one_time_donation")
         capture("60-support-us-donated") { app in
             libraryAction(app, "Support Us")
+            app.donationButton.waitToExist().tap()
             app.element("support-thanks").waitToExist()
         }
     }

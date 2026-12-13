@@ -83,7 +83,7 @@ public enum ScenarioCatalog {
     public static let defaultName = "hp"
 
     public static let names = [
-        "hp", "standard", "ssh", "vnc", "two-displays", "tone", "empty", "slow", "credentials", "bad-password",
+        "hp", "controls", "standard", "ssh", "vnc", "two-displays", "tone", "empty", "slow", "credentials", "bad-password",
         "host-key", "host-key-changed", "session-select", "keyboard-interactive", "unreachable", "hp-unavailable",
         "fallback", "unreliable-network", "fit-to-device", "busy", "tunnel-failed", "local-network-denied", "drop",
         "remote-closed", "files-send-only", "file-drag", "remote-drag", "showcase",
@@ -111,6 +111,13 @@ public enum ScenarioCatalog {
         var scenario = base
         switch name {
         case "hp":
+            return ScenarioSetup(scenario)
+        case "controls":
+            // Keep the same 1280 × 800 desktop in points. Drawing the animated Retina desktop
+            // at 10 fps can starve the simulator's accessibility queries on a hosted Mac.
+            scenario.displays[0].pixelSize = PixelSize(width: 1280, height: 800)
+            scenario.displays[0].scale = 1
+            scenario.frameRate = 2
             return ScenarioSetup(scenario)
         case "standard":
             scenario.offeredModes = [.standard]

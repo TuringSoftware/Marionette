@@ -176,8 +176,8 @@ jobs:
           jq -r '"iPhone tests — \(.passedTests) passed, \(.failedTests) failed, \(.skippedTests) skipped."' "$report" \
             | tee -a "$GITHUB_STEP_SUMMARY"
           jq -r '.testFailures[]? | .testName + " — " + .failureText' "$report" | Scripts/redact.sh
-          # In particular, a skipped rotation test has not exercised the trackpad gesture.
-          jq -e '.totalTestCount > 0 and .passedTests == .totalTestCount' "$report" >/dev/null
+          # Four session tests, seven support tests and the donated-state screenshot must all run.
+          jq -e '.totalTestCount >= 12 and .passedTests == .totalTestCount' "$report" >/dev/null
 
   upload:
     name: Sign and upload to TestFlight
