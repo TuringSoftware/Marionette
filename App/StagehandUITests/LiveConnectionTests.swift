@@ -70,7 +70,19 @@ final class LiveConnectionTests: XCTestCase {
         print("LIVE RETINA VALUE: \(app.remoteDisplay.value as? String ?? value)")
         save(app, "live-retina-landscape")
         app.showControls()
-        app.buttons["scale-to-fit"].waitToExist().tap()
+        let fit = app.buttons["scale-to-fit"]
+        if fit.exists {
+            if fit.isEnabled { fit.tap() }
+        } else {
+            app.openViewMenu()
+            // Submenus can lose their identifiers. Exercise fitting even when the session starts fitted.
+            let command = app.buttons["Scale to Fit"].waitToExist()
+            if !command.isEnabled {
+                app.buttons["Actual Size"].waitToExist().tap()
+                app.openViewMenu()
+            }
+            command.tap()
+        }
         Thread.sleep(forTimeInterval: 2)
         print("LIVE RETINA FITTED: \(app.remoteDisplay.value as? String ?? "")")
         save(app, "live-retina-landscape-fitted")
