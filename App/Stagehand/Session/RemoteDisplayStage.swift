@@ -85,14 +85,11 @@ struct RemoteDisplayStage: View {
 
     /// Only the fitted picture makes room for controls. Moving the strip must never resize the
     /// remote computer's display or change the stage coordinates during a drag.
-    private func fittedInsets(size: CGSize, safe: ViewInsets, side: DisplayEdge?, strip: ControlStripLayout) -> ViewInsets {
+    private func fittedInsets(size: CGSize, safe: ViewInsets, strip: ControlStripLayout) -> ViewInsets {
         let ui = session.uiState
         var fit = safe
-        if ui.showsFullScreen {
-            if !ui.isWindowed { fit.bottom = 0 }
-            if side == .left { fit.left = 0 }
-            if side == .right { fit.right = 0 }
-        }
+        // The side safe areas still protect the camera when the system bars disappear.
+        if ui.showsFullScreen, !ui.isWindowed { fit.bottom = 0 }
         if ui.isPasswordEntryPresented {
             fit.bottom = PasswordEntryBar.bottomPadding(ui, inset: safe.bottom) + 50
             return fit
@@ -125,7 +122,7 @@ struct RemoteDisplayStage: View {
             let side: DisplayEdge? = barEdge.map { ($0 == .leading) == (layoutDirection == .leftToRight) ? .left : .right }
             let strip = controlStrip(in: size, safe: safe, side: side, proxy: proxy)
             let metrics = Metrics(
-                size: size, insets: fittedInsets(size: size, safe: safe, side: side, strip: strip), scale: displayScale
+                size: size, insets: fittedInsets(size: size, safe: safe, strip: strip), scale: displayScale
             )
             ZStack {
                 ScreenHDRReader { session.windowScreenChanged(showsHDR: $0 || launchOptions.isHDRScreenOverride, screen: $1) }
