@@ -1,14 +1,15 @@
 # Copyright © 2026 Turing Software, LLC
 # SPDX-License-Identifier: Apache-2.0
-# Modified 2026-12-12 for Stagehand.
+# Modified 2026-12-13 for Stagehand.
 #
-# All branches build and test without credentials. Only a tested main build can reach TestFlight.
+# Only a tested main build can reach TestFlight.
 name: Build
 
 on:
-  # A branch filter without a tag filter leaves tag pushes out.
   push:
-    branches: ['**']
+    branches: [main]
+  pull_request:
+  merge_group:
   workflow_dispatch:
     inputs:
       testflight:
@@ -20,7 +21,7 @@ permissions:
   contents: read
 
 # A run on main may be the build being released, so each gets a group of its own and is never
-# cancelled, even while waiting; on other branches a push cancels the branch's older run.
+# cancelled, even while waiting. New commits cancel the previous run for that pull request.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -32,7 +33,37 @@ env:
   SAVE_CACHES: ${{ github.ref == 'refs/heads/main' }}
 
 jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.changes.outputs.scope }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Select checks for the pull request
+        id: changes
+        shell: bash
+        run: |
+          scope=full
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # The first parent of the proposed merge is the base branch.
+            scope="$(.github/scripts/pr-scope.sh HEAD^1 HEAD)"
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+
+      - name: Check pull request selection and package groups
+        run: .github/scripts/test-ci.sh
+
+      - name: Check TestFlight scripts without credentials
+        run: .github/scripts/test-delivery.sh
+
   archive:
+    needs: checks
+    if: needs.checks.outputs.scope != 'docs'
     outputs:
       version: ${{ steps.archive.outputs.version }}
       build: ${{ steps.archive.outputs.build }}
@@ -102,7 +133,13 @@ jobs:
           # Already compressed.
           compression-level: 0
 
-  test:
+  packages:
+    needs: checks
+    if: needs.checks.outputs.scope == 'full'
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [apple, app, network]
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
@@ -114,10 +151,28 @@ jobs:
       - uses: ./.github/actions/dependencies
 
       - name: Test
-        run: Scripts/test.sh
+        run: Scripts/test.sh --group "${{ matrix.group }}"
 
-      - name: Check TestFlight scripts without credentials
-        run: .github/scripts/test-delivery.sh
+  # Keep one check name for branch rules, including when a pull request needs no Mac.
+  test:
+    needs: [checks, archive, packages]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify the selected jobs passed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          SCOPE: ${{ needs.checks.outputs.scope }}
+          ARCHIVE: ${{ needs.archive.result }}
+          PACKAGES: ${{ needs.packages.result }}
+        run: |
+          echo "Checks $CHECKS, scope $SCOPE, archive $ARCHIVE, packages $PACKAGES"
+          [[ "$CHECKS" == success ]]
+          case "$SCOPE/$ARCHIVE/$PACKAGES" in
+            docs/skipped/skipped|app/success/skipped|full/success/success) ;;
+            *) exit 1 ;;
+          esac
 
   iphone:
     name: iPhone UI tests

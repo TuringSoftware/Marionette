@@ -272,11 +272,25 @@ step, including file drags, gestures and raw messages, is listed above `runInput
 
 ## Continuous integration and releases
 
-`.github/workflows/build.yml` runs on every push to a branch, not on a pushed tag. One job builds
-an unsigned archive of the Release configuration and keeps it as the run's `Stagehand.xcarchive`
-artifact (a zip) for 30 days. Another runs `Scripts/test.sh` and delivery checks. On `main`, an
-independent iPhone job compiles the UI tests before starting the simulator and reports their
-results in the workflow summary. Caches are saved from `main` only:
+[Build](../.github/workflows/build.yml) runs on pull requests, merge groups, pushes to `main` and
+manual dispatches. A new commit cancels the previous run for that pull request. To build a branch
+before opening a pull request, run Build manually on that branch.
+
+Every run checks the delivery scripts without credentials. For a pull request, the workflow compares
+the proposed merge with the base branch to select the Mac jobs.
+
+| Changes | Mac jobs |
+| --- | --- |
+| Only `Docs/`, `.agents/` or Markdown at the repository root | None |
+| Only `App/` and any of the files above | Release archive |
+| Any other file, or a run outside a pull request | Release archive and all package tests |
+
+The `test` check verifies that every selected job passed. The package tests run in three parallel
+groups. To repeat one locally, run `Scripts/test.sh --group apple`, `app` or `network`.
+The archive job keeps the unsigned `Stagehand.xcarchive` zip for 30 days.
+
+On `main`, an independent iPhone job compiles the UI tests before starting the simulator and reports
+their results in the workflow summary. Caches are saved from `main` only:
 OpenSSL, keyed on its submodule commit and the Xcode version, and Xcode's compilation cache for the
 archive, which is keyed on content and so carries over to a fresh checkout.
 
