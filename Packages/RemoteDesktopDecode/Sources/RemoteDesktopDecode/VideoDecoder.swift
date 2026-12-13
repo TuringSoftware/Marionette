@@ -41,6 +41,8 @@ public struct DecodedPicture: Sendable {
     public var timestamp: UInt32
     /// The ``EncodedPicture/source`` of the picture.
     public var source: UInt32 = 0
+    /// Elapsed time from submission to the VideoToolbox output callback.
+    public var decodeTime: Duration
 
     /// Whether the picture is HDR as a Mac sends it, and as the renderer shows it: its stream is
     /// tagged with the PQ transfer function.
@@ -163,11 +165,13 @@ public final class VideoDecoder: Sendable {
         var info = VTDecodeInfoFlags()
         // No `_1xRealTimePlayback`: a live screen has no use for real-time pacing (measured on Apple
         // silicon, 2880 × 1800: a median 5.6 ms a picture with or without it).
+        let submitted = ContinuousClock.now
         let status = VTDecompressionSessionDecodeFrame(
             session, sampleBuffer: sample, flags: [._EnableAsynchronousDecompression], infoFlagsOut: &info
         ) { [weak self] status, flags, imageBuffer, _, _ in
             guard let self, self.lock.withLock({ $0.generation }) == generation else { return }
-            output(Self.result(status: status, flags: flags, image: imageBuffer, timestamp: timestamp, source: source))
+            output(Self.result(status: status, flags: flags, image: imageBuffer, timestamp: timestamp, source: source,
+                               decodeTime: .now - submitted))
         }
         guard status != noErr else { return }
         if Self.skippedFrameStatuses.contains(status) { throw .pictureSkipped(status: status) }
@@ -181,7 +185,8 @@ public final class VideoDecoder: Sendable {
     static let skippedFrameStatuses: Set<OSStatus> = [kVTVideoDecoderBadDataErr, -17694]
 
     static func result(
-        status: OSStatus, flags: VTDecodeInfoFlags, image: CVImageBuffer?, timestamp: UInt32, source: UInt32
+        status: OSStatus, flags: VTDecodeInfoFlags, image: CVImageBuffer?, timestamp: UInt32, source: UInt32,
+        decodeTime: Duration = .zero
     ) -> Result<DecodedPicture, VideoDecoderError> {
         guard status == noErr else {
             return .failure(skippedFrameStatuses.contains(status) ? .pictureSkipped(status: status) : .decodeFailed(status: status))
@@ -194,7 +199,8 @@ public final class VideoDecoder: Sendable {
             width: CVPixelBufferGetWidth(image),
             height: CVPixelBufferGetHeight(image),
             timestamp: timestamp,
-            source: source
+            source: source,
+            decodeTime: decodeTime
         ))
     }
 

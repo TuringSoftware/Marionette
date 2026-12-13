@@ -209,6 +209,8 @@ final class ARDSessionCore: Sendable, InputSink {
         var closing: Task<Void, Never>?
         var engineTask: Task<Void, Never>?
         var mediaReceiver: MediaStreamReceiver?
+        var standardVideo = StandardVideoCounters()
+        var videoDecode = DecodeTiming()
         /// The media watchdog counts from here: the session's start, or its return from the background.
         var mediaWatchEpoch = ContinuousClock.now
         /// The watchdog starts once the session has shown its first picture; getting that far is
@@ -1016,6 +1018,7 @@ final class ARDSessionCore: Sendable, InputSink {
             shared.withLock { $0.mediaReceiver }?.acknowledge(leg: leg, ssrc: picture.source, timestamp: picture.timestamp)
             let isHDR = picture.isHDR
             let target: (hub: FrameHub, id: DisplayID, generation: UInt64, layoutChanged: Bool)? = shared.withLock { shared in
+                shared.videoDecode.record(picture.decodeTime)
                 guard shared.legDisplays.indices.contains(leg) else { return nil }
                 let id = shared.legDisplays[leg]
                 guard let hub = shared.hubs[id], let display = shared.layout[id] else { return nil }
@@ -1125,6 +1128,7 @@ final class ARDSessionCore: Sendable, InputSink {
             shared.state = suspended ? .suspended : .connected
             if suspended { shared.suspendedAt = .now }
             if !suspended {
+                shared.standardVideo.gaps = FrameGaps()
                 shared.mediaWatchEpoch = .now
                 shared.controlWatchEpoch = .now
             }

@@ -104,6 +104,7 @@ private func psnr(_ a: [UInt8], _ b: [UInt8]) -> Double {
         let results = decoded.withLock { $0 }
         #expect(results.count == 6)
         let frames = try results.map { try $0.get() }
+        #expect(frames.allSatisfy { $0.decodeTime > .zero })
         #expect(frames.map(\.timestamp) == [0, 800, 1600, 2400, 3200, 4000])
         #expect(frames.allSatisfy { $0.width == 320 && $0.height == 240 })
         #expect(decoder.isHardwareAccelerated != nil)

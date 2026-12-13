@@ -19,6 +19,25 @@ public enum MediaStreamEvent: Sendable {
     case failed(TransportError)
 }
 
+/// Only gaps larger than every newer gap can still be the maximum in a rolling second.
+struct FrameGaps: Sendable {
+    private var last: ContinuousClock.Instant?
+    private var peaks: [(end: ContinuousClock.Instant, gap: Duration)] = []
+
+    mutating func received(at now: ContinuousClock.Instant) {
+        defer { last = now }
+        guard let last else { return }
+        let gap = now - last
+        while let first = peaks.first, now - first.end > .seconds(1) { peaks.removeFirst() }
+        while let tail = peaks.last, tail.gap <= gap { peaks.removeLast() }
+        peaks.append((now, gap))
+    }
+
+    func longest(at now: ContinuousClock.Instant = .now) -> Duration? {
+        peaks.first { now - $0.end <= .seconds(1) }?.gap
+    }
+}
+
 /// Counters for one leg, for diagnostics and liveness.
 public struct MediaLegStatistics: Sendable, Equatable {
     public var packets = 0
@@ -26,6 +45,7 @@ public struct MediaLegStatistics: Sendable, Equatable {
     public var expectedPackets = 0
     public var bytes = 0
     public var pictures = 0
+    var longestFrameGap: Duration?
     public var keyframes = 0
     public var losses = 0
     /// Packets that failed authentication or were replays.
@@ -68,6 +88,7 @@ public struct MediaLegStatistics: Sendable, Equatable {
         return .healthy
     }
     public var oneWayDelay = 0.0
+    public var jitter: Duration?
     /// What the receiver estimates the path carries, in kbit/s, as its rate reports tell the Mac; 0
     /// before the first measurement.
     public var bandwidthEstimate = 0
@@ -121,6 +142,7 @@ public final class MediaStreamReceiver: Sendable {
         var retired: [UInt32] = []
         var pictureSize: (width: UInt16, height: UInt16)
         var statistics = MediaLegStatistics()
+        var frameGaps = FrameGaps()
         /// The Mac's latest sender report: its time as a receiver report echoes it, and when it came.
         var lastSenderReport: (time: UInt32, arrival: ContinuousClock.Instant)?
         var reportedExpected = 0
@@ -181,6 +203,7 @@ public final class MediaStreamReceiver: Sendable {
                 inbound.removeStream(ssrc: old)
             }
             mediaSSRC = nil
+            frameGaps = FrameGaps()
             reorder.reset()
             releaseScheduledFor = nil
             depacketizer = VideoDepacketizer(codec: depacketizer.codec)
@@ -383,10 +406,20 @@ public final class MediaStreamReceiver: Sendable {
         return statistics
     }
 
+    func resetFrameGaps() {
+        state.withLock { state in
+            for index in state.video.indices { state.video[index].frameGaps = FrameGaps() }
+        }
+    }
+
+    var videoLegCount: Int { videoInboxes.count }
+
     public func videoStatistics(leg: Int) -> MediaLegStatistics {
         var statistics = state.withLock { state in
             var statistics = state.video[leg].statistics
             statistics.oneWayDelay = state.video[leg].rate.delay
+            statistics.jitter = state.video[leg].rate.jitter
+            statistics.longestFrameGap = state.video[leg].frameGaps.longest()
             statistics.bandwidthEstimate = Int(state.video[leg].rate.bandwidthEstimate)
             statistics.waitingForRestartSince = state.video[leg].waitingSince
             if state.video[leg].mediaSSRC != nil { statistics.codec = state.video[leg].depacketizer.codec }
@@ -667,6 +700,7 @@ public final class MediaStreamReceiver: Sendable {
             if leg.acceptsRestartRequest(at: arrival, gap: timing.serverGap), let request = Self.restartRequest(&leg) { replies.append(request) }
         case .picture(let unit):
             leg.statistics.pictures += 1
+            leg.frameGaps.received(at: arrival)
             if unit.isKeyframe { leg.statistics.keyframes += 1 }
             if unit.isKeyframe || unit.isRefresh { leg.lastRestartPointAt = arrival }
             leg.restartRequestedAt = nil

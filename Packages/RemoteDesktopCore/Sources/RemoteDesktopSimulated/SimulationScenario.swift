@@ -61,6 +61,7 @@ public struct SimulationScenario: Sendable {
     }
 
     public var remoteName = "Demo Mac"
+    public var providesStatistics = true
     /// Modes the simulated server offers. `automatic` picks the first that the path allows.
     public var offeredModes: [SessionMode] = [.highPerformance, .standard]
     public var displays: [Display] = [Display(name: String(localized: "Built-in Display", bundle: #bundle), pixelSize: PixelSize(width: 2560, height: 1600))]
@@ -139,6 +140,7 @@ public struct SimulationScenario: Sendable {
     public static var genericVNC: SimulationScenario {
         var scenario = SimulationScenario()
         scenario.remoteName = "Demo Linux"
+        scenario.providesStatistics = false
         scenario.offeredModes = [.standard]
         scenario.displays = [Display(name: String(localized: "Screen 0", bundle: #bundle), pixelSize: PixelSize(width: 1920, height: 1080), scale: 1)]
         scenario.maximumVirtualDisplays = 0

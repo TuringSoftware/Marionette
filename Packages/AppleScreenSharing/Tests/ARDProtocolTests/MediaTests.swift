@@ -353,6 +353,17 @@ private func fragments(_ unit: Data, size: Int) -> [Data] {
 }
 
 @Suite struct RateFeedbackTests {
+    @Test func jitterFollowsArrivalOrderAcrossTimestampWrap() {
+        let start = ContinuousClock.now
+        var feedback = RateFeedback(epoch: start)
+        feedback.received(ssrc: 1, timestamp: .max - 239, at: start)
+        #expect(feedback.jitter == nil)
+        feedback.received(ssrc: 1, timestamp: 0, at: start + .milliseconds(26))
+        #expect(abs((feedback.jitter ?? .zero) / .milliseconds(1) - 1) < 0.001)
+        feedback.received(ssrc: 2, timestamp: 0, at: start + .milliseconds(30))
+        #expect(feedback.jitter == nil)
+    }
+
     @Test func noReportBeforeAPicturePacket() {
         let epoch = ContinuousClock.now
         var feedback = RateFeedback(epoch: epoch)

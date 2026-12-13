@@ -268,6 +268,8 @@ public enum RTCPMessage {
 public struct RateFeedback: Sendable {
     /// The picture leg's RTP clock, in ticks a second.
     static let videoClock = 24_000.0
+    public private(set) var jitter: Duration?
+    private var previousPacket: (timestamp: UInt32, arrival: ContinuousClock.Instant)?
     /// The bandwidth reported, in kbit/s, until the estimate has a figure: the Mac's own ceiling
     /// for this kind of stream. The field caps the Mac's rate controller (see
     /// ``ReceiveBandwidthEstimator``), so anything less would hold the stream back for nothing.
@@ -319,6 +321,14 @@ public struct RateFeedback: Sendable {
             self = RateFeedback(epoch: epoch)
             mediaSSRC = ssrc
         }
+        // RFC 3550, section 6.4.1. Compare consecutive packets in arrival order, before reordering.
+        if let previousPacket {
+            let sent = Double(Int32(bitPattern: timestamp &- previousPacket.timestamp)) / Self.videoClock
+            let variation = abs(Self.seconds(arrival - previousPacket.arrival) - sent)
+            let estimate = jitter ?? .zero
+            jitter = estimate + (.seconds(variation) - estimate) / 16
+        }
+        previousPacket = (timestamp, arrival)
         received &+= 1
         if size > 0 {
             bandwidth.notePacket(
