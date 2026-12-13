@@ -729,6 +729,35 @@ final class SessionFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testOpeningTheTrackpadWithTwoTapsDoesNotPaste() {
+        let app = XCUIApplication.stagehand(autoConnect: true)
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))
+        app.waitForTheMacsCopy()
+        // On a portrait phone this puts Paste where the input button was as the strip moves up.
+        let grip = app.buttons["collapse-controls"].waitToExist()
+        let side = app.remoteDisplay.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.26))
+        grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.15, thenDragTo: side)
+        app.showInputPanel("Trackpad")
+        let control = app.buttons["input-panel"]
+        control.tap()
+        XCTAssertTrue(app.element("deck-trackpad").waitForNonExistence(timeout: 5))
+        control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        app.element("deck-trackpad").waitToExist()
+        XCTAssertTrue((app.remoteDisplay.value as? String ?? "").contains("0 clipboard sends"))
+    }
+
+    @MainActor
+    func testSwitchingFromTrackpadToKeyboardDoesNotClickTheDesktop() {
+        let app = XCUIApplication.stagehand(autoConnect: true)
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))
+        app.showInputPanel("Trackpad")
+        let button = app.buttons["show-system-keyboard"].waitToExist()
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        XCTAssertTrue(app.element("deck-trackpad").waitForNonExistence(timeout: 5))
+        XCTAssertTrue((app.remoteDisplay.value as? String ?? "").contains("0 clicks, 0 secondary clicks"))
+    }
+
+    @MainActor
     func testFloatingTrackpad() {
         let app = XCUIApplication.stagehand(autoConnect: true)
         app.remoteDisplay.waitToExist()

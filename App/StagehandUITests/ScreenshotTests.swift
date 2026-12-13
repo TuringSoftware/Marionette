@@ -195,7 +195,7 @@ final class ScreenshotTests: XCTestCase {
 
     @MainActor
     func testSessionWithDeckKeyboard() {
-        capture("13-session-input-deck-keyboard", autoConnect: true, extra: ["-StagehandFoldOverride", "docked"]) { app in
+        capture("13-session-input-deck-keyboard-simulated-fold", autoConnect: true, extra: ["-StagehandFoldOverride", "docked"]) { app in
             waitForSession(app)
             app.element("mac-keyboard").waitToExist()
             app.element("modifier-command").waitToExist().tap()

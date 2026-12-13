@@ -16,10 +16,7 @@ struct InputDeck: View {
     let session: SessionModel
     @Environment(\.foldContext) private var fold
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The deck takes no touches for a moment after it appears or goes between the keys and the
-    /// trackpad. A second quick tap on the control that did it (the keyboard control, which moves up
-    /// to make room, or the trackpad's button) would otherwise land on the trackpad or a key that
-    /// has just arrived under the finger, and reach the Mac.
+    /// A repeat tap can land on the newly shown trackpad or reach the desktop as it disappears.
     @State private var isSettled = true
 
     private var isDocked: Bool { fold.pose == .docked }
@@ -27,7 +24,8 @@ struct InputDeck: View {
     var body: some View {
         let surface = isDocked ? session.uiState.deckSurface : session.shownDeckSurface
         GeometryReader { proxy in
-            Group {
+            let height = DeckLayout.panelHeight(availableHeight: proxy.size.height)
+            ZStack {
                 if isDocked {
                     VStack(spacing: 0) {
                         ControlStrip(session: session)
@@ -36,13 +34,8 @@ struct InputDeck: View {
                     }
                     .background(Color(uiColor: .secondarySystemBackground))
                 } else if let surface {
-                    // Both panels leave the same room for the picture, even in landscape.
-                    let height = DeckLayout.panelHeight(availableHeight: proxy.size.height)
                     DeckPanel(session: session, surface: surface)
                         .allowsHitTesting(isSettled)
-                        .overlay {
-                            if !isSettled { Color.clear.contentShape(.rect).onTapGesture {} }
-                        }
                         .frame(height: height)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .onChange(of: height + proxy.safeAreaInsets.bottom, initial: true) { _, overlap in
@@ -51,18 +44,25 @@ struct InputDeck: View {
                         .transition(.move(edge: .bottom))
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(reduceMotion ? nil : .snappy, value: surface != nil)
+            .allowsHitTesting(isDocked || surface != nil)
+            .overlay(alignment: .bottom) {
+                if !isDocked, !isSettled {
+                    Color.clear.contentShape(.rect).onTapGesture {}.frame(height: height)
+                }
+            }
             // Out of the way only while the session is not live, the deck keeps its room, so that the
             // picture does not move there and back around a reconnection.
             .onChange(of: isDocked || session.uiState.deckSurface == nil, initial: true) { _, clear in
                 if clear { session.setDeckOverlap(0) }
             }
         }
-        // Even when settling, the panel must not pass an accidental tap through to the Mac.
-        .allowsHitTesting(isDocked || surface != nil)
+        // Keep the touch guard where the trackpad was while the keyboard slides in.
+        .ignoresSafeArea(.keyboard)
         .task(id: surface) {
             // Docked, the switches never move under the finger.
-            guard !isDocked, surface != nil else {
+            guard !isDocked, surface != nil || session.uiState.isKeyboardRequested else {
                 isSettled = true
                 return
             }

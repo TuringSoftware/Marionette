@@ -81,7 +81,7 @@ final class LiveConnectionTests: XCTestCase {
                 app.buttons["Actual Size"].waitToExist().tap()
                 app.openViewMenu()
             }
-            command.tap()
+            command.waitToExist().tap()
         }
         Thread.sleep(forTimeInterval: 2)
         print("LIVE RETINA FITTED: \(app.remoteDisplay.value as? String ?? "")")
