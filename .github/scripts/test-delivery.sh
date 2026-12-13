@@ -10,6 +10,18 @@ trap 'rm -rf "$work"' EXIT
 export PATH="$work:$PATH"
 export FAKE_STORE="$work/store"
 
+# Some Xcode images include device-specific runtimes alongside general releases.
+phone="$(jq -erf .github/scripts/iphone.jq <<'RUNTIMES'
+{"devices":{
+  "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19,1":[{"name":"iPhone 18 Pro","udid":"different-model"}],
+  "com.apple.CoreSimulator.SimRuntime.iOS-26-9":[{"name":"iPhone 17","udid":"older"}],
+  "com.apple.CoreSimulator.SimRuntime.iOS-27-1":[{"name":"iPhone 17","udid":"selected"}],
+  "com.apple.CoreSimulator.SimRuntime.watchOS-27-2":[{"name":"Apple Watch","udid":"not-ios"}]
+}}
+RUNTIMES
+)"
+[[ "$phone" == selected ]]
+
 cat > "$work/asc" <<'FAKE'
 #!/bin/bash
 set -euo pipefail

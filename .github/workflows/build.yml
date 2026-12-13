@@ -146,12 +146,7 @@ jobs:
         timeout-minutes: 6
         shell: bash
         run: |
-          phone="$(xcrun simctl list devices available --json | jq -er '
-            .devices | to_entries |
-            map(select(.key | contains(".SimRuntime.iOS-")) |
-              {version:(.key | split("iOS-")[1] | split("-") | map(tonumber)),
-               id:(.value[] | select(.name == "iPhone 17") | .udid)}) |
-            max_by(.version).id // empty')"
+          phone="$(xcrun simctl list devices available --json | jq -erf .github/scripts/iphone.jq)"
           echo "::add-mask::$phone"
           echo "TEST_PHONE=$phone" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$phone" -b
