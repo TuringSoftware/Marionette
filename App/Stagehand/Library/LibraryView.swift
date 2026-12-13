@@ -43,11 +43,19 @@ struct LibraryView: View {
                 .toolbar { toolbar }
                 // SwiftUI's popover tips do not show on bar buttons (iOS 26 and 27); UIKit's do.
                 .background {
-                    BarButtonTip(
-                        tip: addComputerTip,
-                        itemTitle: String(localized: "Add Computer"),
-                        isActive: isInFront
-                    )
+                    VerticalBarEdgeReader { edge in
+                        GeometryReader { proxy in
+                            BarButtonTip(
+                                tip: addComputerTip,
+                                itemTitle: String(localized: "Add Computer"),
+                                verticalEdge: edge,
+                                isActive: isInFront
+                            )
+                            // On rotation the button moves along the vertical bar.
+                            .id(edge == nil ? nil : proxy.size)
+                        }
+                        .id(edge)
+                    }
                 }
         }
         .sheet(item: $editor) { model in
@@ -246,9 +254,10 @@ struct LibraryView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Button("Add Computer", systemImage: "plus") {
                 addComputerTip.invalidate(reason: .actionPerformed)
-                // The tip is a presented popover; the editor can only be presented once it is gone.
+                // On horizontal bars the popover must be gone before the editor can present.
                 BarButtonTipPresenter.dismissShown { editor = library.editorForNewComputer() }
             }
+            .accessibilityIdentifier("add-computer")
         }
         ToolbarItem(placement: .secondaryAction) {
             Button("How to Turn On Screen Sharing", systemImage: "questionmark.circle") { BarButtonTipPresenter.dismissShown { helpTopic = .enableScreenSharing } }
@@ -308,16 +317,17 @@ struct AddComputerTip: Tip {
     }
 }
 
-/// Shows a tip as a popover from the bar button with the given title, in the navigation bar of the
+/// Shows a tip pointing at the bar button with the given title, in the navigation bar of the
 /// view this sits behind.
 private struct BarButtonTip<T: Tip>: UIViewControllerRepresentable {
     let tip: T
     let itemTitle: String
+    let verticalEdge: HorizontalEdge?
     /// Whether the screen the bar belongs to is the one in front.
     var isActive = true
 
     func makeUIViewController(context: Context) -> BarButtonTipPresenter {
-        BarButtonTipPresenter(tip: tip, itemTitle: itemTitle)
+        BarButtonTipPresenter(tip: tip, itemTitle: itemTitle, verticalEdge: verticalEdge)
     }
 
     func updateUIViewController(_ controller: BarButtonTipPresenter, context: Context) {
@@ -370,8 +380,11 @@ final class BarButtonTipPresenter: UIViewController {
     }
     private var wantsShown: Bool { isEligible && isActive }
     private var popover: UIViewController?
+    private let verticalEdge: HorizontalEdge?
+    private var sideTip: UIViewController?
 
-    init(tip: some Tip, itemTitle: String) {
+    init(tip: some Tip, itemTitle: String, verticalEdge: HorizontalEdge?) {
+        self.verticalEdge = verticalEdge
         self.tip = tip
         self.itemTitle = itemTitle
         shouldDisplayUpdates = AsyncStream { continuation in
@@ -435,10 +448,13 @@ final class BarButtonTipPresenter: UIViewController {
         guard let window = view.window, let host = hostController, host.presentedViewController == nil,
               window.rootViewController?.presentedViewController == nil,
               let item = barItem(in: host) else { return }
+        if let verticalEdge, let frame = item.frame(in: host.view) {
+            showSideTip(in: host, edge: verticalEdge, button: frame)
+            stage = .shown
+            return
+        }
         let popover = TipUIPopoverViewController(tip, sourceItem: item) { _ in }
-        // Everything behind the tip stays usable, + especially. The bar's own view is not enough:
-        // on the outer display of an iPhone Duo the bar's buttons stand in a strip at the side,
-        // outside it. Whatever is tapped closes the tip before presenting (`dismissShown`).
+        // Everything behind the tip stays usable. Whatever is tapped closes the tip before presenting.
         if let behind = host.navigationController?.view ?? host.view {
             popover.popoverPresentationController?.passthroughViews = [behind]
         }
@@ -450,9 +466,54 @@ final class BarButtonTipPresenter: UIViewController {
         }
     }
 
+    /// A popover aligns its top with the vertical bar, squeezing the arrow into the corner.
+    /// Centre the tip on the button, letting it move down if it would run off the top.
+    private func showSideTip(in host: UIViewController, edge: HorizontalEdge, button: CGRect) {
+        let container = host.view!
+        let leading = edge == .leading
+        let topInset: CGFloat = 8
+        let shape = SideTipShape(
+            pointsLeft: button.midX < container.bounds.midX,
+            maximumArrowY: button.midY - topInset
+        )
+        let area = container.safeAreaLayoutGuide
+        let width = min(420, area.layoutFrame.width - 20)
+        let content = TipView(tip)
+            .tipBackground(.clear)
+            .foregroundStyle(.primary, Color.primary.opacity(0.75))
+            .glassEffect(.regular, in: shape)
+            .padding(leading ? .leading : .trailing, 12)
+            .frame(width: width)
+            .fixedSize()
+        let controller = UIHostingController(rootView: content)
+        // The button can be above the safe area in landscape. Its frame already accounts for the bar.
+        controller.safeAreaRegions = []
+        controller.sizingOptions = .intrinsicContentSize
+        // The navigation title can otherwise draw over the tip in landscape.
+        let overlayHost = host.navigationController?.parent ?? host
+        overlayHost.addChild(controller)
+        let tipView = controller.view!
+        tipView.backgroundColor = .clear
+        tipView.translatesAutoresizingMaskIntoConstraints = false
+        overlayHost.view.addSubview(tipView)
+        let center = tipView.centerYAnchor.constraint(equalTo: container.topAnchor, constant: button.midY)
+        center.priority = .defaultLow
+        NSLayoutConstraint.activate([
+            center,
+            tipView.topAnchor.constraint(greaterThanOrEqualTo: container.topAnchor, constant: topInset),
+            leading ? tipView.leadingAnchor.constraint(equalTo: area.leadingAnchor)
+                    : tipView.trailingAnchor.constraint(equalTo: area.trailingAnchor)
+        ])
+        controller.didMove(toParent: overlayHost)
+        sideTip = controller
+    }
+
     private func dismissTip() {
         guard let popover, popover.presentingViewController != nil else {
-            // Already gone (the system took it away).
+            sideTip?.willMove(toParent: nil)
+            sideTip?.view.removeFromSuperview()
+            sideTip?.removeFromParent()
+            sideTip = nil
             self.popover = nil
             stage = .hidden
             reconcile()
@@ -481,5 +542,23 @@ final class BarButtonTipPresenter: UIViewController {
         let items = (navigationItem.rightBarButtonItems ?? [])
             + navigationItem.trailingItemGroups.flatMap(\.barButtonItems)
         return items.first { $0.title == itemTitle || $0.accessibilityLabel == itemTitle }
+    }
+}
+
+/// A single glass surface so the arrow and the body share an uninterrupted rim.
+private struct SideTipShape: Shape {
+    let pointsLeft: Bool
+    let maximumArrowY: CGFloat
+    var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
+    func path(in rect: CGRect) -> Path {
+        let body = RoundedRectangle(cornerRadius: 26).path(in: rect)
+        let x = pointsLeft ? rect.minX : rect.maxX
+        // When the top edge stops the tip moving up, only the arrow moves up.
+        let y = min(rect.midY, rect.minY + maximumArrowY)
+        let pointer = RoundedRectangle(cornerRadius: 3)
+            .rotation(.degrees(45))
+            .path(in: CGRect(x: x - 9, y: y - 9, width: 18, height: 18))
+        return body.union(pointer)
     }
 }

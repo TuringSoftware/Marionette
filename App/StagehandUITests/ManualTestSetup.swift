@@ -44,7 +44,7 @@ final class ManualTestSetup: XCTestCase {
             print("SETUP \(name) is already in the library")
             return
         }
-        app.buttons["Add Computer"].firstMatch.waitToExist().tap()
+        app.buttons["add-computer"].firstMatch.waitToExist().tap()
         let field = app.textFields["address"].waitToExist()
         field.tap()
         field.typeText(address)
