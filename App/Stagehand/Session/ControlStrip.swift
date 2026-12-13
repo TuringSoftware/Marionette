@@ -15,7 +15,8 @@ struct ControlStrip: View {
     var placement: ControlStripLayout?
 
     @State private var gripFrame = CGRect.zero
-    @State private var previousGrip: CGRect?
+    @State private var inputPanelFrame = CGRect.zero
+    @State private var previousTarget: CGRect?
     @GestureState private var translation: CGSize = .zero
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.openWindow) private var openWindow
@@ -41,6 +42,7 @@ struct ControlStrip: View {
             if !collapsed {
                 inputModeButton
                 inputPanelButton
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("session-stage")) } action: { inputPanelFrame = $0 }
                 if session.acceptsInput {
                     SessionPasteControl(session: session, tipArrowEdge: tipEdge(placement.edge))
                 }
@@ -87,20 +89,20 @@ struct ControlStrip: View {
         .animation(reduceMotion ? nil : .snappy, value: ui.controlStripPosition)
         .animation(reduceMotion ? nil : .snappy, value: ui.bottomObstruction)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // A quick second tap where the handle was must not paste or click the desktop.
+        // A second tap where a button was can land on Paste or the desktop as the strip moves.
         .overlay {
-            if let previousGrip {
+            if let previousTarget {
                 Color.clear.contentShape(.rect)
                     .onTapGesture {}
-                    .frame(width: previousGrip.width, height: previousGrip.height)
-                    .position(x: previousGrip.midX, y: previousGrip.midY)
+                    .frame(width: previousTarget.width, height: previousTarget.height)
+                    .position(x: previousTarget.midX, y: previousTarget.midY)
                     .accessibilityHidden(true)
             }
         }
-        .task(id: previousGrip) {
-            guard previousGrip != nil else { return }
+        .task(id: previousTarget) {
+            guard previousTarget != nil else { return }
             try? await Task.sleep(for: .milliseconds(400))
-            if !Task.isCancelled { previousGrip = nil }
+            if !Task.isCancelled { previousTarget = nil }
         }
         .coordinateSpace(name: "session-stage")
         // The position and drag use physical screen edges. The buttons keep the reading order.
@@ -212,7 +214,7 @@ struct ControlStrip: View {
 
     private func grip(collapsed: Bool, vertical: Bool) -> some View {
         Button {
-            previousGrip = gripFrame
+            previousTarget = gripFrame
             session.setControlsCollapsed(!collapsed)
         } label: {
             gripDots(vertical: vertical, diameter: 3.5)
@@ -299,7 +301,12 @@ struct ControlStrip: View {
         // No Large Content Viewer here, unlike the other glyphs: it is shown by holding, and holding
         // this one opens its menu.
         // The glyph is the panel on screen, or the one a press brings up: never a "hide" glyph.
-        return Button { session.toggleInputPanel() } label: { glyph(Self.symbol(for: session.panelForKeyboardControl)) }
+        return Button {
+            previousTarget = inputPanelFrame
+            session.toggleInputPanel()
+        } label: {
+            glyph(Self.symbol(for: session.panelForKeyboardControl))
+        }
         .buttonStyle(.plain)
         .accessibilityLabel("On-Screen Input")
         .accessibilityValue(panel.title)
