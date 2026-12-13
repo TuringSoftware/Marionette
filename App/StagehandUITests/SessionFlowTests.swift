@@ -241,7 +241,7 @@ final class SessionFlowTests: XCTestCase {
         app.staticTexts["No Computers"].waitToExist()
         // The tip points at +, and + works at once while it does.
         app.staticTexts["Add a Computer"].waitToExist()
-        app.buttons["Add Computer"].firstMatch.tap()
+        app.buttons["add-computer"].firstMatch.tap()
         let address = app.textFields["address"].waitToExist()
         XCTAssertFalse(app.buttons["Add"].isEnabled)
         address.tap()

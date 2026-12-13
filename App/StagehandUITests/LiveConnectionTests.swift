@@ -149,7 +149,7 @@ final class LiveConnectionTests: XCTestCase {
         app.launch()
         let card = app.buttons["computer-\(name)"]
         if card.waitForExistence(timeout: 5) { delete(app, card: card) }
-        app.buttons["Add Computer"].firstMatch.waitToExist().tap()
+        app.buttons["add-computer"].firstMatch.waitToExist().tap()
         let field = app.textFields["address"].waitToExist()
         field.tap()
         field.typeText(address)
@@ -662,7 +662,7 @@ final class LiveConnectionTests: XCTestCase {
         app.launch()
         let card = app.buttons["computer-\(host.address)"]
         if card.waitForExistence(timeout: 5) { delete(app, host) }
-        app.buttons["Add Computer"].firstMatch.waitToExist().tap()
+        app.buttons["add-computer"].firstMatch.waitToExist().tap()
         let address = app.textFields["address"].waitToExist()
         address.tap()
         address.typeText(host.address)
