@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-13. Start the drag inside the fitted picture.
 
 import UIKit
 import XCTest
@@ -27,7 +28,7 @@ final class FileDragTests: XCTestCase {
 
         // A long press picks things up in touch mode, and the finger carries the Mac's pointer.
         // Letting go anywhere but on the well leaves the Mac's drag to the Mac.
-        let start = app.remoteDisplay.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
+        let start = app.element("remote-picture").waitToExist().coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.6))
         let target = well.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.8, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.5)
         XCTAssertTrue(well.waitForNonExistence(timeout: 5))

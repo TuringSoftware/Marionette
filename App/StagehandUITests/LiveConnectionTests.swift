@@ -291,8 +291,7 @@ final class LiveConnectionTests: XCTestCase {
     /// (`Scripts/live-app-checks.sh`) checks afterwards that the Mac still has the file and that
     /// what arrived here is the same.
     ///
-    /// Standard mode, full screen: the picture is then the Mac's own display, fitted and centred
-    /// in the screen, so a place on the desktop is a place on the screen that can be worked out.
+    /// Standard mode shows the Mac's own display. The file position is relative to that picture.
     @MainActor
     func testDraggingAFileFromTheMacOntoTheWell() throws {
         let host = try host()
@@ -304,25 +303,15 @@ final class LiveConnectionTests: XCTestCase {
             app.staticTexts["Connection"].tap()
             self.choose(app, picker: "Mode", option: "Standard")
         }
-        let value = connect(app, host, expecting: "Standard")
+        _ = connect(app, host, expecting: "Standard")
         app.enterFullScreen()
         Thread.sleep(forTimeInterval: 2)
-        let display = try XCTUnwrap(Self.displaySize(in: value), "no display size in “\(value)”")
-        let screen = app.remoteDisplay.frame
-        let scale = min(screen.width / CGFloat(display.width), screen.height / CGFloat(display.height))
-        let picture = CGRect(
-            x: screen.midX - CGFloat(display.width) * scale / 2,
-            y: screen.midY - CGFloat(display.height) * scale / 2,
-            width: CGFloat(display.width) * scale,
-            height: CGFloat(display.height) * scale
-        )
-        print("LIVE DRAG PICTURE: \(picture) for display \(display)")
+        let picture = app.element("remote-picture").waitToExist()
+        print("LIVE DRAG PICTURE: \(picture.frame)")
         save(app, "live-drag-before")
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        let file = origin.withOffset(CGVector(dx: picture.minX + picture.width * fractions[0], dy: picture.minY + picture.height * fractions[1]))
-        // The well is not there before the Mac has started its drag; it comes up at the top of
-        // the picture, in the middle.
-        let well = origin.withOffset(CGVector(dx: picture.midX, dy: picture.minY + 46))
+        let file = picture.coordinate(withNormalizedOffset: CGVector(dx: fractions[0], dy: fractions[1]))
+        // The well appears at the top of the picture only once the Mac starts its drag.
+        let well = picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 46))
         // A long press, then the finger moves: the button goes down as it starts to, which is
         // what makes the Finder pick the file up, and comes up over the well.
         file.press(forDuration: 0.8, thenDragTo: well, withVelocity: .slow, thenHoldForDuration: 2.5)
@@ -362,18 +351,15 @@ final class LiveConnectionTests: XCTestCase {
             app.staticTexts["Connection"].tap()
             self.choose(app, picker: "Mode", option: "Standard")
         }
-        let value = connect(app, host, expecting: "Standard")
-        let display = try XCTUnwrap(Self.displaySize(in: value), "no display size in “\(value)”")
+        _ = connect(app, host, expecting: "Standard")
         let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let origin = springboard.coordinate(withNormalizedOffset: .zero)
 
         /// A place on the Mac's desktop, in fractions of its picture as it is fitted now.
         func place(_ across: CGFloat, _ down: CGFloat) -> XCUICoordinate {
-            let stage = app.remoteDisplay.frame
-            let scale = min(stage.width / CGFloat(display.width), stage.height / CGFloat(display.height))
-            let size = CGSize(width: CGFloat(display.width) * scale, height: CGFloat(display.height) * scale)
-            return origin.withOffset(CGVector(dx: stage.midX - size.width / 2 + size.width * across, dy: stage.midY - size.height / 2 + size.height * down))
+            let picture = app.element("remote-picture").waitToExist().frame
+            return origin.withOffset(CGVector(dx: picture.minX + picture.width * across, dy: picture.minY + picture.height * down))
         }
         func drag(_ name: String, to target: XCUICoordinate) {
             let item = files.cells.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.waitToExist(15)

@@ -67,8 +67,9 @@ struct RemoteDisplayStage: View {
         let inset = side == .left ? safe.left : safe.right
         guard inset >= 44 else { return standard }
         let x = side == .left ? inset / 2 : size.width - inset / 2
+        let span = (x - 22)...(x + 22)
         let origin = CGPoint(x: safe.left, y: safe.top)
-        let regions = FoldContext.occlusions(in: proxy, origin: origin).filter { $0.minX <= x && x <= $0.maxX }
+        let regions = FoldContext.occlusions(in: proxy, origin: origin).filter { span.overlaps($0.minX...$0.maxX) }
         guard !regions.isEmpty else { return standard }
         var start = bounds.minY
         var end = bounds.maxY
@@ -80,7 +81,7 @@ struct RemoteDisplayStage: View {
             }
         }
         guard end - start >= standard.lengthWithoutSpacing else { return standard }
-        return layout(column: CGRect(x: x - 22, y: start, width: 44, height: end - start))
+        return layout(column: CGRect(x: span.lowerBound, y: start, width: 44, height: end - start))
     }
 
     /// Only the fitted picture makes room for controls. Moving the strip must never resize the
@@ -139,7 +140,19 @@ struct RemoteDisplayStage: View {
                     accessibilityLabel: String(localized: "Remote Display, \(session.selectedDisplay?.name ?? session.title)"),
                     reportsDiagnostics: launchOptions.reportsDiagnostics
                 )
-                // In the picture's coordinates, like the two above, so the remote pointer can reach it.
+                if launchOptions.reportsDiagnostics {
+                    // File drags start at a point on the desktop, which can be off-centre in the stage.
+                    let picture = CGRect(session.uiState.viewport.contentFrame)
+                    Color.clear
+                        .frame(width: picture.width, height: picture.height)
+                        .accessibilityElement()
+                        .accessibilityIdentifier("remote-picture")
+                        .accessibilityHidden(false)
+                        .allowsHitTesting(false)
+                        .position(x: picture.midX, y: picture.midY)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
+                // In the picture's coordinates, so the remote pointer can reach it.
                 RemoteDragWell(session: session, surface: .device)
             }
             .ignoresSafeArea(ignoredRegions, edges: ignoredEdges)
