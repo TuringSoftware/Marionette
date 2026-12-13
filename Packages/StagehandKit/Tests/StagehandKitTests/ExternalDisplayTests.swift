@@ -9,8 +9,10 @@ import RemoteDesktopSimulated
 import Testing
 @testable import StagehandKit
 
+// Fit to Device creates full-size virtual displays even in a fast scenario. Keep the two-screen
+// HDR sessions from competing for the same runner's memory and render time.
 @MainActor
-@Suite struct ExternalDisplayTests {
+@Suite(.serialized) struct ExternalDisplayTests {
     private let monitor = ExternalScreen(size: ViewSize(width: 1920, height: 1080), scale: 1)
 
     @Test func nothingIsOfferedWithoutAMonitor() async throws {
