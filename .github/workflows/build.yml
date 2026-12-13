@@ -46,36 +46,11 @@ jobs:
           submodules: true
           persist-credentials: false
 
-      - uses: ./.github/actions/xcode
+      - uses: ./.github/actions/dependencies
         id: xcode
-
-      - name: Read OpenSSL revision
-        id: dependency
-        run: echo "openssl=$(git rev-parse HEAD:ThirdParty/openssl)" >> "$GITHUB_OUTPUT"
 
       - name: Install XcodeGen
         run: brew install xcodegen
-
-      - name: Restore OpenSSL
-        id: openssl
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: |
-            Packages/COpenSSL/OpenSSL.xcframework
-            Packages/COpenSSL/OpenSSL.stamp
-          key: openssl-${{ steps.dependency.outputs.openssl }}-${{ hashFiles('Scripts/build-deps.sh') }}-${{ steps.xcode.outputs.version }}
-
-      - name: Build OpenSSL
-        run: Scripts/build-deps.sh
-
-      - name: Save OpenSSL
-        if: env.SAVE_CACHES == 'true' && steps.openssl.outputs.cache-hit != 'true'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: |
-            Packages/COpenSSL/OpenSSL.xcframework
-            Packages/COpenSSL/OpenSSL.stamp
-          key: ${{ steps.openssl.outputs.cache-primary-key }}
 
       - name: Restore the compilation cache
         id: cas
@@ -136,33 +111,7 @@ jobs:
           submodules: true
           persist-credentials: false
 
-      - uses: ./.github/actions/xcode
-        id: xcode
-
-      - name: Read OpenSSL revision
-        id: dependency
-        run: echo "openssl=$(git rev-parse HEAD:ThirdParty/openssl)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore OpenSSL
-        id: openssl
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: |
-            Packages/COpenSSL/OpenSSL.xcframework
-            Packages/COpenSSL/OpenSSL.stamp
-          key: openssl-${{ steps.dependency.outputs.openssl }}-${{ hashFiles('Scripts/build-deps.sh') }}-${{ steps.xcode.outputs.version }}
-
-      - name: Build OpenSSL
-        run: Scripts/build-deps.sh
-
-      - name: Save OpenSSL
-        if: env.SAVE_CACHES == 'true' && steps.openssl.outputs.cache-hit != 'true'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: |
-            Packages/COpenSSL/OpenSSL.xcframework
-            Packages/COpenSSL/OpenSSL.stamp
-          key: ${{ steps.openssl.outputs.cache-primary-key }}
+      - uses: ./.github/actions/dependencies
 
       - name: Test
         run: Scripts/test.sh
@@ -170,15 +119,50 @@ jobs:
       - name: Check TestFlight scripts without credentials
         run: .github/scripts/test-delivery.sh
 
-      - name: Test the session, branding and StoreKit on iPhone
-        id: iphone
-        if: github.ref == 'refs/heads/main'
+  iphone:
+    name: iPhone UI tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: ./.github/actions/dependencies
+
+      - name: Build the iPhone tests
         shell: bash
         run: |
           brew install xcodegen
           xcodegen generate --quiet
-          xcodebuild test -project Stagehand.xcodeproj -scheme Stagehand \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+          xcodebuild build-for-testing -project Stagehand.xcodeproj -scheme Stagehand \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO -quiet
+
+      # Boot only after compilation. First boot and the Swift compiler otherwise compete for memory.
+      - name: Start the iPhone simulator
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          phone="$(xcrun simctl list devices available --json | jq -er '
+            .devices | to_entries |
+            map(select(.key | contains(".SimRuntime.iOS-")) |
+              {version:(.key | split("iOS-")[1] | split("-") | map(tonumber)),
+               id:(.value[] | select(.name == "iPhone 17") | .udid)}) |
+            max_by(.version).id // empty')"
+          echo "::add-mask::$phone"
+          echo "TEST_PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$phone" -b
+
+      - name: Test the session, branding and StoreKit on iPhone
+        id: iphone
+        shell: bash
+        run: |
+          xcodebuild test-without-building -project Stagehand.xcodeproj -scheme Stagehand \
+            -destination "platform=iOS Simulator,id=$TEST_PHONE" -derivedDataPath DerivedData \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
             -resultBundlePath "$RUNNER_TEMP/Stagehand.xcresult" \
             -parallel-testing-enabled NO -collect-test-diagnostics never \
             -only-testing:StagehandUITests/SessionFlowTests/testAboutShowsStagehandVersionAndUpstreamCredit \
@@ -186,8 +170,7 @@ jobs:
             -only-testing:StagehandUITests/SessionFlowTests/testDesktopOnlyClearsTheInputDeckAndRestoresControlsOnDemand \
             -only-testing:StagehandUITests/SessionFlowTests/testTheTrackpadBesideTheMacKeyboardGrowsOverTheKeysWhileAFingerCrossesThem \
             -only-testing:StagehandUITests/SupportTests \
-            -only-testing:StagehandUITests/ScreenshotTests/testSupport \
-            -quiet
+            -only-testing:StagehandUITests/ScreenshotTests/testSupport 2>&1 | Scripts/redact.sh
 
       - name: Verify iPhone test results
         if: always() && (steps.iphone.outcome == 'success' || steps.iphone.outcome == 'failure')
@@ -203,7 +186,7 @@ jobs:
 
   upload:
     name: Sign and upload to TestFlight
-    needs: [archive, test]
+    needs: [archive, test, iphone]
     if: >-
       github.ref == 'refs/heads/main' && vars.STAGEHAND_BETA_DELIVERY_ENABLED == 'true' &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.testflight))

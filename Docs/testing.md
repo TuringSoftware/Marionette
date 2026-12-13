@@ -269,8 +269,9 @@ step, including file drags, gestures and raw messages, is listed above `runInput
 
 `.github/workflows/build.yml` runs on every push to a branch, not on a pushed tag. One job builds
 an unsigned archive of the Release configuration and keeps it as the run's `Stagehand.xcarchive`
-artifact (a zip) for 30 days. The other runs `Scripts/test.sh` and delivery checks, plus iPhone UI
-tests on `main`. Caches are saved from `main` only:
+artifact (a zip) for 30 days. Another runs `Scripts/test.sh` and delivery checks. On `main`, an
+independent iPhone job compiles the UI tests before starting the simulator and reports their
+results in the workflow summary. Caches are saved from `main` only:
 OpenSSL, keyed on its submodule commit and the Xcode version, and Xcode's compilation cache for the
 archive, which is keyed on content and so carries over to a fresh checkout.
 

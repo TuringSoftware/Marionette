@@ -1,0 +1,41 @@
+# Copyright © 2026 Stagehand contributors
+# SPDX-License-Identifier: Apache-2.0
+name: Prepare build dependencies
+description: Select Xcode and build the pinned OpenSSL revision for unsigned jobs.
+outputs:
+  version:
+    description: Selected Xcode version and build.
+    value: ${{ steps.xcode.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/xcode
+      id: xcode
+
+    - name: Read OpenSSL revision
+      id: dependency
+      shell: bash
+      run: echo "openssl=$(git rev-parse HEAD:ThirdParty/openssl)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore OpenSSL
+      id: openssl
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          Packages/COpenSSL/OpenSSL.xcframework
+          Packages/COpenSSL/OpenSSL.stamp
+        key: openssl-${{ steps.dependency.outputs.openssl }}-${{ hashFiles('Scripts/build-deps.sh') }}-${{ steps.xcode.outputs.version }}
+
+    - name: Build OpenSSL
+      shell: bash
+      run: Scripts/build-deps.sh
+
+    - name: Save OpenSSL
+      if: env.SAVE_CACHES == 'true' && steps.openssl.outputs.cache-hit != 'true'
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          Packages/COpenSSL/OpenSSL.xcframework
+          Packages/COpenSSL/OpenSSL.stamp
+        key: ${{ steps.openssl.outputs.cache-primary-key }}
