@@ -1,0 +1,7 @@
+Connect to a Mac you trust with Screen Sharing enabled.
+
+• On iPhone Duo, fold the phone like a laptop. Type with the Mac keyboard and move the pointer on the trackpad. Expand the trackpad, then bring the keys back.
+• Open the phone flat and choose Desktop Only. Bring the controls back and check that you can resume typing.
+• On iPhone or iPad, rotate during a session. Check that the toolbar, keys and trackpad stay usable.
+
+If controls overlap, tell us your device, its orientation and which controls were open. Please hide private details in screenshots.

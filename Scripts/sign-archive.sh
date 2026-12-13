@@ -180,6 +180,10 @@ app="$work/ipa/Payload/Stagehand.app"
 # An archive built without signing carries no entitlements of its own, so check what the export gave
 # the app before it goes anywhere.
 codesign --verify --deep --strict "$app" || fail "the signed app does not verify."
+[[ "$(plutil -extract CFBundleIdentifier raw -o - "$app/Info.plist")" == "$bundle_id" &&
+   "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Info.plist")" == "$version" &&
+   "$(plutil -extract CFBundleVersion raw -o - "$app/Info.plist")" == "$build" ]] ||
+    fail "the signed app's identity or version differs from the archive."
 codesign -d --entitlements - --xml "$app" >"$work/entitlements.plist" 2>/dev/null
 [[ "$(entitlement application-identifier)" == *".$bundle_id" ]] || fail "the signed app has no application identifier."
 [[ "$(entitlement com.apple.developer.team-identifier)" == "$team" ]] || fail "the signed app is not signed for the profile's team."

@@ -269,7 +269,8 @@ step, including file drags, gestures and raw messages, is listed above `runInput
 
 `.github/workflows/build.yml` runs on every push to a branch, not on a pushed tag. One job builds
 an unsigned archive of the Release configuration and keeps it as the run's `Stagehand.xcarchive`
-artifact (a zip) for 30 days; the other runs `Scripts/test.sh`. Caches are saved from `main` only:
+artifact (a zip) for 30 days. The other runs `Scripts/test.sh` and delivery checks, plus iPhone UI
+tests on `main`. Caches are saved from `main` only:
 OpenSSL, keyed on its submodule commit and the Xcode version, and Xcode's compilation cache for the
 archive, which is keyed on content and so carries over to a fresh checkout.
 
@@ -287,6 +288,6 @@ Development or Apple Distribution certificate for the profile's team must be in 
 The script refuses a profile that has expired, is for another app or is of the wrong kind, and checks
 the signed app's entitlements before installing or uploading it.
 
-To release, an agent follows the [`release` skill](../.agents/skills/release/SKILL.md): it raises the
-build number in `project.yml` (`.agents/skills/release/scripts/set-version.sh [version] [build]`),
-pushes the change to `main`, waits for the run to pass and uploads its archive.
+For [internal TestFlight delivery](testflight.md), GitHub chooses the build number and signs the
+tested archive in the `apple-release` environment. Check the run before attempting a local upload
+to avoid submitting the same build twice. Agents follow the [release skill](../.agents/skills/release/SKILL.md).

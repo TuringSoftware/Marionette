@@ -53,6 +53,8 @@ case "$kind" in
         fi
         ;;
     app-store)
+        [[ "$pattern" == "$bundle_id" ]] || fail "must be for Stagehand's explicit app ID."
+        [[ -z "${STAGEHAND_RELEASE_TEAM:-}" || "$team" == "$STAGEHAND_RELEASE_TEAM" ]] || fail "belongs to a different team."
         [[ "$debuggable" != true ]] || fail "is a development profile."
         ! has ProvisionedDevices || fail "lists devices, so it is for ad hoc distribution, not the App Store."
         ! has ProvisionsAllDevices || fail "is an enterprise profile."

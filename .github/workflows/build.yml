@@ -2,10 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Modified 2026-12-12 for Stagehand.
 #
-# Builds an unsigned archive of the app and runs the packages' tests on every push to a branch. A
-# release tag marks a commit that has already been built, so pushing one starts nothing. The
-# archive is uploaded as the artifact "Stagehand.xcarchive" (a zip, which keeps the bundle's
-# symlinks); Scripts/sign-archive.sh signs it for a device or for App Store Connect.
+# All branches build and test without credentials. Only a tested main build can reach TestFlight.
 name: Build
 
 on:
@@ -13,11 +10,19 @@ on:
   push:
     branches: ['**']
   workflow_dispatch:
+    inputs:
+      testflight:
+        description: Send this build of main to internal TestFlight after testing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 # A run on main may be the build being released, so each gets a group of its own and is never
 # cancelled, even while waiting; on other branches a push cancels the branch's older run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -28,42 +33,44 @@ env:
 
 jobs:
   archive:
+    outputs:
+      version: ${{ steps.archive.outputs.version }}
+      build: ${{ steps.archive.outputs.build }}
+      digest: ${{ steps.archive.outputs.digest }}
+      xcode: ${{ steps.xcode.outputs.version }}
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+          persist-credentials: false
 
-      - name: Select Xcode
+      - uses: ./.github/actions/xcode
         id: xcode
-        run: |
-          # The newest Xcode 27.1 or later on the image.
-          xcode="$(ls -d /Applications/Xcode_27.*.app 2>/dev/null | grep -vE '_27\.0[._]' | grep -v beta | sort -V | tail -1 || true)"
-          [[ -n "$xcode" ]] || { echo "::error::The image has no Xcode 27.1 or later."; ls -d /Applications/Xcode*.app; exit 1; }
-          sudo xcode-select -s "$xcode"
-          xcodebuild -version
-          echo "version=$(xcodebuild -version | tr -s ' \n' '--' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
-          echo "openssl=$(git rev-parse HEAD:ThirdParty/openssl)" >> "$GITHUB_OUTPUT"
+
+      - name: Read OpenSSL revision
+        id: dependency
+        run: echo "openssl=$(git rev-parse HEAD:ThirdParty/openssl)" >> "$GITHUB_OUTPUT"
 
       - name: Install XcodeGen
         run: brew install xcodegen
 
       - name: Restore OpenSSL
         id: openssl
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             Packages/COpenSSL/OpenSSL.xcframework
             Packages/COpenSSL/OpenSSL.stamp
-          key: openssl-${{ steps.xcode.outputs.openssl }}-${{ hashFiles('Scripts/build-deps.sh') }}-${{ steps.xcode.outputs.version }}
+          key: openssl-${{ steps.dependency.outputs.openssl }}-${{ hashFiles('Scripts/build-deps.sh') }}-${{ steps.xcode.outputs.version }}
 
       - name: Build OpenSSL
         run: Scripts/build-deps.sh
 
       - name: Save OpenSSL
         if: env.SAVE_CACHES == 'true' && steps.openssl.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             Packages/COpenSSL/OpenSSL.xcframework
@@ -72,14 +79,18 @@ jobs:
 
       - name: Restore the compilation cache
         id: cas
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ${{ runner.temp }}/compilation-cache
           key: cas-archive-${{ steps.xcode.outputs.version }}-${{ github.sha }}
           restore-keys: cas-archive-${{ steps.xcode.outputs.version }}-
 
       - name: Archive
+        id: archive
+        shell: bash
         run: |
+          # The last upstream build was 3. Dispatching a new run always issues a new number.
+          build=$((GITHUB_RUN_NUMBER + 3))
           xcodegen generate --quiet
           # Each run adds to the cache and nothing removes stale entries, so start afresh past 2 GB.
           cas="$RUNNER_TEMP/compilation-cache"
@@ -87,24 +98,31 @@ jobs:
           # Compilation caching is keyed on content, so it hits on a fresh checkout where DerivedData would not.
           xcodebuild archive -project Stagehand.xcodeproj -scheme Stagehand -configuration Release \
               -destination generic/platform=iOS -archivePath build/Stagehand.xcarchive -derivedDataPath DerivedData \
-              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              CURRENT_PROJECT_VERSION="$build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
               COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$cas" \
               -quiet
           ditto -c -k --keepParent build/Stagehand.xcarchive build/Stagehand.xcarchive.zip
           plist=build/Stagehand.xcarchive/Info.plist
-          echo "Stagehand $(plutil -extract ApplicationProperties.CFBundleShortVersionString raw "$plist") ($(plutil -extract ApplicationProperties.CFBundleVersion raw "$plist")), unsigned" >> "$GITHUB_STEP_SUMMARY"
+          version="$(plutil -extract ApplicationProperties.CFBundleShortVersionString raw "$plist")"
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]
+          [[ "$(plutil -extract ApplicationProperties.CFBundleVersion raw "$plist")" == "$build" ]]
+          [[ "$(plutil -extract ApplicationProperties.CFBundleIdentifier raw "$plist")" == app.stagehand.remotedesktop ]]
+          digest="$(shasum -a 256 build/Stagehand.xcarchive.zip | cut -d' ' -f1)"
+          printf 'version=%s\nbuild=%s\ndigest=%s\n' "$version" "$build" "$digest" >> "$GITHUB_OUTPUT"
+          printf 'Stagehand %s (%s) from %s, unsigned. SHA-256 %s\n' "$version" "$build" "$GITHUB_SHA" "$digest" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save the compilation cache
         if: env.SAVE_CACHES == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ${{ runner.temp }}/compilation-cache
           key: ${{ steps.cas.outputs.cache-primary-key }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: Stagehand.xcarchive
           path: build/Stagehand.xcarchive.zip
+          if-no-files-found: error
           retention-days: 30
           # Already compressed.
           compression-level: 0
@@ -113,35 +131,33 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+          persist-credentials: false
 
-      - name: Select Xcode
+      - uses: ./.github/actions/xcode
         id: xcode
-        run: |
-          xcode="$(ls -d /Applications/Xcode_27.*.app 2>/dev/null | grep -vE '_27\.0[._]' | grep -v beta | sort -V | tail -1 || true)"
-          [[ -n "$xcode" ]] || { echo "::error::The image has no Xcode 27.1 or later."; ls -d /Applications/Xcode*.app; exit 1; }
-          sudo xcode-select -s "$xcode"
-          xcodebuild -version
-          echo "version=$(xcodebuild -version | tr -s ' \n' '--' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
-          echo "openssl=$(git rev-parse HEAD:ThirdParty/openssl)" >> "$GITHUB_OUTPUT"
+
+      - name: Read OpenSSL revision
+        id: dependency
+        run: echo "openssl=$(git rev-parse HEAD:ThirdParty/openssl)" >> "$GITHUB_OUTPUT"
 
       - name: Restore OpenSSL
         id: openssl
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             Packages/COpenSSL/OpenSSL.xcframework
             Packages/COpenSSL/OpenSSL.stamp
-          key: openssl-${{ steps.xcode.outputs.openssl }}-${{ hashFiles('Scripts/build-deps.sh') }}-${{ steps.xcode.outputs.version }}
+          key: openssl-${{ steps.dependency.outputs.openssl }}-${{ hashFiles('Scripts/build-deps.sh') }}-${{ steps.xcode.outputs.version }}
 
       - name: Build OpenSSL
         run: Scripts/build-deps.sh
 
       - name: Save OpenSSL
         if: env.SAVE_CACHES == 'true' && steps.openssl.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             Packages/COpenSSL/OpenSSL.xcframework
@@ -150,3 +166,128 @@ jobs:
 
       - name: Test
         run: Scripts/test.sh
+
+      - name: Check TestFlight scripts without credentials
+        run: .github/scripts/test-delivery.sh
+
+      - name: Test the session, branding and StoreKit on iPhone
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          brew install xcodegen
+          xcodegen generate --quiet
+          xcodebuild test -project Stagehand.xcodeproj -scheme Stagehand \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -parallel-testing-enabled NO -collect-test-diagnostics never \
+            -only-testing:StagehandUITests/SessionFlowTests/testAboutShowsStagehandVersionAndUpstreamCredit \
+            -only-testing:StagehandUITests/SessionFlowTests/testFoldedLikeALaptopTheKeysAndTrackpadShareTheLowerPane \
+            -only-testing:StagehandUITests/SessionFlowTests/testDesktopOnlyClearsTheInputDeckAndRestoresControlsOnDemand \
+            -only-testing:StagehandUITests/SessionFlowTests/testTheTrackpadBesideTheMacKeyboardGrowsOverTheKeysWhileAFingerCrossesThem \
+            -only-testing:StagehandUITests/SupportTests \
+            -only-testing:StagehandUITests/ScreenshotTests/testSupport \
+            -quiet
+
+  upload:
+    name: Sign and upload to TestFlight
+    needs: [archive, test]
+    if: >-
+      github.ref == 'refs/heads/main' && vars.STAGEHAND_BETA_DELIVERY_ENABLED == 'true' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.testflight))
+    environment: apple-release
+    concurrency:
+      group: testflight-main
+      cancel-in-progress: false
+      queue: max
+    runs-on: xcode-27
+    timeout-minutes: 35
+    outputs:
+      uploaded: ${{ steps.sign.outputs.uploaded }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check current main
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+            echo "::error::Dispatch a new Build to get a fresh number. To retry just the notes, rerun the failed notes job."
+            exit 1
+          fi
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [[ "$GITHUB_SHA" == "$head" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipped a build superseded on main." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: ./.github/actions/xcode
+        id: xcode
+        if: steps.source.outputs.current == 'true'
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        if: steps.source.outputs.current == 'true'
+        with:
+          name: Stagehand.xcarchive
+          path: build
+
+      - name: Verify the unsigned archive from this run
+        if: steps.source.outputs.current == 'true'
+        env:
+          ARCHIVE_SHA: ${{ needs.archive.outputs.digest }}
+          ARCHIVE_XCODE: ${{ needs.archive.outputs.xcode }}
+          SIGNING_XCODE: ${{ steps.xcode.outputs.version }}
+        shell: bash
+        run: |
+          [[ -n "$ARCHIVE_XCODE" && "$ARCHIVE_XCODE" == "$SIGNING_XCODE" ]]
+          [[ "$ARCHIVE_SHA" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  build/Stagehand.xcarchive.zip\n' "$ARCHIVE_SHA" | shasum -a 256 -c -
+          ditto -x -k build/Stagehand.xcarchive.zip build
+
+      - name: Sign and upload the verified archive
+        if: steps.source.outputs.current == 'true'
+        id: sign
+        env:
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+          IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          IOS_APP_STORE_PROFILE_BASE64: ${{ secrets.IOS_APP_STORE_PROFILE_BASE64 }}
+        run: |
+          .github/scripts/upload-ios.sh build/Stagehand.xcarchive
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
+
+  notes:
+    name: Verify Apple processing and What to Test
+    needs: [archive, upload]
+    if: needs.upload.outputs.uploaded == 'true' && vars.STAGEHAND_BETA_DELIVERY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    environment: apple-release
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install asc 7.18.0
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.18.0/asc_7.18.0_linux_amd64 -o asc
+          echo "5650b6a66cc56b4b1ea6b9e98b7a7891f33b3d094d1fb066c2780235b08264a5  asc" | sha256sum -c -
+          chmod 700 asc
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Write and verify the notes for this exact build
+        shell: bash
+        env:
+          ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          VERSION: ${{ needs.archive.outputs.version }}
+          BUILD: ${{ needs.archive.outputs.build }}
+        run: Scripts/testflight-notes.sh "$VERSION" "$BUILD" | tee -a "$GITHUB_STEP_SUMMARY"
