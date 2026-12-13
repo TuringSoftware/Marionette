@@ -171,6 +171,7 @@ jobs:
         run: .github/scripts/test-delivery.sh
 
       - name: Test the session, branding and StoreKit on iPhone
+        id: iphone
         if: github.ref == 'refs/heads/main'
         shell: bash
         run: |
@@ -178,6 +179,7 @@ jobs:
           xcodegen generate --quiet
           xcodebuild test -project Stagehand.xcodeproj -scheme Stagehand \
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -resultBundlePath "$RUNNER_TEMP/Stagehand.xcresult" \
             -parallel-testing-enabled NO -collect-test-diagnostics never \
             -only-testing:StagehandUITests/SessionFlowTests/testAboutShowsStagehandVersionAndUpstreamCredit \
             -only-testing:StagehandUITests/SessionFlowTests/testFoldedLikeALaptopTheKeysAndTrackpadShareTheLowerPane \
@@ -186,6 +188,18 @@ jobs:
             -only-testing:StagehandUITests/SupportTests \
             -only-testing:StagehandUITests/ScreenshotTests/testSupport \
             -quiet
+
+      - name: Verify iPhone test results
+        if: always() && (steps.iphone.outcome == 'success' || steps.iphone.outcome == 'failure')
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/iphone-tests.json"
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/Stagehand.xcresult" > "$report"
+          jq -r '"iPhone tests — \(.passedTests) passed, \(.failedTests) failed, \(.skippedTests) skipped."' "$report" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '.testFailures[]? | .testName + " — " + .failureText' "$report" | Scripts/redact.sh
+          # In particular, a skipped rotation test has not exercised the trackpad gesture.
+          jq -e '.totalTestCount > 0 and .passedTests == .totalTestCount' "$report" >/dev/null
 
   upload:
     name: Sign and upload to TestFlight

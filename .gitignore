@@ -9,6 +9,14 @@ xcuserdata/
 /.env
 /.env.*
 !/.env.example
+# Apple signing material, App Store Connect credentials and local exports
+.asc/config.json
+*.p8
+*.p12
+*.mobileprovision
+*.xcarchive/
+*.xcarchive.zip
+*.ipa
 *.xcuserstate
 ThirdParty/build/
 /Artifacts/
