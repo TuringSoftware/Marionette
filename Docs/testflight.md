@@ -24,8 +24,8 @@ Signing runs one build at a time. After testing, a superseded commit skips signi
 checks the Xcode version and the archive's SHA-256, then signs that same archive with a temporary
 keychain. It checks the bundle ID, team, version, build number and entitlements before upload.
 The notes job waits for that exact iOS build to finish processing and reads back its en-US notes.
-Check the internal group in TestFlight for availability. A successful upload alone does not confirm
-that testers can install the build.
+It checks [Apple's internal testing state](https://developer.apple.com/documentation/appstoreconnectapi/internalbetastate)
+and verifies automatic access for Stagehand Internal. Group membership is a separate step.
 
 ## Configure a release environment
 
@@ -66,7 +66,8 @@ that testers can install the build.
 - **Missing compliance.** Stagehand ships OpenSSL and supports SSH. The project leaves
   `ITSAppUsesNonExemptEncryption` unset until the publisher confirms the applicable classification.
   Review [Apple's export compliance questions](https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance)
-  for the actual distribution territories. Complete any required answers in App Store Connect.
+  for the actual distribution territories. Complete any required answers in App Store Connect,
+  then re-run just the failed notes job to confirm access.
 - **Donation unavailable.** The simulator uses a local StoreKit fixture. It creates no real product.
   TestFlight requires a matching product in App Store Connect for the donation to be available.
 

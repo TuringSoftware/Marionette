@@ -34,6 +34,18 @@ case "$1 $2 $3" in
         [[ "$CASE" != mismatch ]] || echo "old instructions" > "$FAKE_STORE"
         jq -n --rawfile notes "$FAKE_STORE" '{data:[{attributes:{locale:"en-US",whatsNew:$notes}}]}'
         ;;
+    "builds build-beta-detail view")
+        [[ "$*" == "builds build-beta-detail view --build-id build-id --output json" ]]
+        state=IN_BETA_TESTING
+        [[ "$CASE" != compliance ]] || state=MISSING_EXPORT_COMPLIANCE
+        jq -n --arg state "$state" '{data:{attributes:{internalBuildState:$state}}}'
+        ;;
+    "testflight groups list")
+        [[ "$*" == "testflight groups list --build-id build-id --internal --output json" ]]
+        jq -n --arg test "$CASE" '{complete:true,buildId:"build-id",groups:[
+            {type:"internal",name:"Stagehand Internal",hasAccessToAllBuilds:($test != "manual")}
+        ]}'
+        ;;
     *) exit 1 ;;
 esac
 FAKE
@@ -57,6 +69,12 @@ Scripts/testflight-notes.sh 1.1.0 42
 export CASE=mismatch
 reject Scripts/testflight-notes.sh 1.1.0 42
 grep -q 'notes differ' "$work/log"
+export CASE=compliance
+reject Scripts/testflight-notes.sh 1.1.0 42
+grep -q 'MISSING_EXPORT_COMPLIANCE' "$work/log"
+export CASE=manual
+reject Scripts/testflight-notes.sh 1.1.0 42
+grep -q 'automatic access' "$work/log"
 
 # No upload from a branch, a developer's Mac, or an unconfigured environment.
 mkdir "$work/Stagehand.xcarchive"
