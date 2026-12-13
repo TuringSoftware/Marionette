@@ -35,6 +35,15 @@ struct FoldContext: Hashable {
         return FoldContext()
     }
 
+    /// The camera and status bar in physical stage coordinates. The safe area excludes the
+    /// entire column, even though most of it can hold a vertical toolbar.
+    static func occlusions(in proxy: GeometryProxy, origin: CGPoint) -> [CGRect] {
+        guard #available(iOS 27.1, *) else { return [] }
+        return proxy.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed).map {
+            $0.frame.offsetBy(dx: origin.x, dy: origin.y)
+        }
+    }
+
     /// The context a `-StagehandFoldOverride` argument stands for, in a container of the given size.
     static func simulated(_ override: FoldOverride, in size: CGSize) -> FoldContext {
         let thickness = 12.0

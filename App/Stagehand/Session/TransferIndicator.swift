@@ -14,6 +14,7 @@ struct TransferIndicator: View {
     let activity: TransferQueue.Activity
     /// Stacked, for the strip standing up as a column.
     var vertical = false
+    var compact = false
     var action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -69,22 +70,22 @@ struct TransferIndicator: View {
                         .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 }
                 .frame(width: 26, height: 26)
-                if let remaining {
+                if !compact, let remaining {
                     Text(remaining, format: .number)
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(.primary)
                 }
             }
-            .padding(vertical ? .vertical : .horizontal, 9)
-            .frame(minWidth: 44, minHeight: 44)
+            .padding(vertical ? .vertical : .horizontal, compact ? 0 : 9)
+            .frame(minWidth: compact ? 36 : 44, idealWidth: 44, minHeight: compact ? 36 : 44, idealHeight: 44)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         // A piece of a bar: it cannot grow with the text, so it is shown large while held instead.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityShowsLargeContentViewer { Label(summary, systemImage: symbol) }
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .glassEffect(compact ? .identity : .regular.interactive(), in: .capsule)
         .accessibilityLabel("File Transfers")
         .accessibilityValue(summary)
         .accessibilityHint("Opens Files")

@@ -46,15 +46,33 @@ import Testing
         preferences.save(to: fixture.defaults)
         let next = fixture.makeModel()
         next.toggleInputPanel()
-        #expect(next.uiState.inputPanel == .deckKeyboard)
-        #expect(next.uiState.deckSurface == .keyboard)
+        #expect(next.uiState.isKeyboardRequested)
+        #expect(next.uiState.deckSurface == nil)
+    }
+
+    @Test func onlyTheLaptopPaneUsesTheMacKeyboard() throws {
+        let fixture = try Fixture()
+        var saved = SessionPreferences()
+        saved.inputPanel = .deckKeyboard
+        saved.save(to: fixture.defaults)
+        let model = fixture.makeModel()
+        #expect(model.uiState.isKeyboardRequested)
+        #expect(!InputPanel.shown.contains(.deckKeyboard))
+        #expect(!InputPanel.choices(docked: false).contains(.deckKeyboard))
+        model.setInputPanel(.deckKeyboard)
+        #expect(model.uiState.isKeyboardRequested)
+        model.setDeckDocked(true)
+        #expect(model.uiState.deckSurface == .keyboard)
+        #expect(!model.uiState.isKeyboardRequested)
+        model.setDeckDocked(false)
+        #expect(model.uiState.isKeyboardRequested)
     }
 
 
     @Test func theNextSessionStartsTheWayTheLastOneWasLeft() throws {
         let fixture = try Fixture()
         let first = fixture.makeModel()
-        first.setInputPanel(.deckKeyboard)
+        first.setInputPanel(.systemKeyboard)
         first.setFullScreen(true)
         first.setControlsCollapsed(true)
         first.setAccessoryPage(.functionKeys)
@@ -62,7 +80,7 @@ import Testing
         first.setInputMode(.trackpad)
 
         let next = fixture.makeModel()
-        #expect(next.uiState.inputPanel == .deckKeyboard)
+        #expect(next.uiState.inputPanel == .systemKeyboard)
         #expect(next.uiState.isFullScreen)
         #expect(next.uiState.areControlsCollapsed)
         #expect(next.uiState.accessoryPage == .functionKeys)
@@ -188,7 +206,7 @@ import Testing
         model.setInputPanel(.trackpad)
         model.setDeckDocked(false)
         // Whatever is at the bottom unfolded, the next fold brings back the trackpad.
-        model.setInputPanel(.deckKeyboard)
+        model.setInputPanel(.systemKeyboard)
         model.setDeckDocked(true)
         #expect(model.uiState.deckSurface == .trackpad)
         model.setInputPanel(.deckKeyboard)
@@ -206,7 +224,7 @@ import Testing
         #expect(next.uiState.deckSurface == .keyboard)
         next.toggleInputPanel()
         let last = fixture.makeModel()
-        last.setInputPanel(.deckKeyboard)
+        last.setInputPanel(.systemKeyboard)
         last.setDeckDocked(true)
         #expect(last.uiState.deckSurface == .trackpad)
     }
@@ -231,7 +249,7 @@ import Testing
     @Test func desktopOnlySurvivesACompleteLaptopCycle() throws {
         let fixture = try Fixture()
         let model = fixture.makeModel()
-        model.setInputPanel(.deckKeyboard)
+        model.setInputPanel(.systemKeyboard)
         model.setZoomMode(.actualSize)
         model.showDesktopOnly()
         #expect(model.uiState.zoomMode == .fit)
@@ -245,10 +263,9 @@ import Testing
         #expect(model.uiState.deckSurface == nil)
         #expect(!model.uiState.isKeyboardRequested)
         #expect(model.uiState.isFullScreen && model.uiState.areControlsCollapsed)
-        #expect(model.uiState.isControlsHandleVisible)
         model.setControlsCollapsed(false)
         model.toggleInputPanel()
-        #expect(model.uiState.deckSurface == .keyboard)
+        #expect(model.uiState.isKeyboardRequested)
     }
 
     @Test func theFoldHasItsOwnControlsAndNeverChangesTheUnfoldedDesktop() throws {
@@ -276,28 +293,20 @@ import Testing
         #expect(next.uiState.inputPanel == .hidden)
     }
 
-    @Test func theHandleOfACollapsedStripFadesAndATouchBringsItBack() async throws {
-        var fixture = try Fixture()
-        fixture.controlsHandleTimeout = .milliseconds(40)
-        let model = try await fixture.connectedModel()
+    @Test func movingTheHandleSurvivesFoldingAndReconnecting() throws {
+        let fixture = try Fixture()
+        let model = fixture.makeModel()
+        #expect(model.uiState.controlStripPosition == nil)
         model.setControlsCollapsed(true)
-        #expect(model.uiState.isControlsHandleVisible)
-        try await waitUntil { !model.uiState.isControlsHandleVisible }
-
-        for samples in tap(at: ViewPoint(x: 10, y: 10)) { model.handleTouches(samples, on: .stage) }
-        #expect(model.uiState.isControlsHandleVisible)
-        try await waitUntil { !model.uiState.isControlsHandleVisible }
-
-        // A mouse or trackpad does not: with one attached, nothing needs to be on screen.
-        model.pointerMoved(to: ViewPoint(x: 50, y: 50))
-        #expect(!model.uiState.isControlsHandleVisible)
-
-        model.setControlsCollapsed(false)
-        #expect(model.uiState.isControlsHandleVisible)
-        try await Task.sleep(for: .milliseconds(120))
-        #expect(model.uiState.isControlsHandleVisible)
-        #expect(!model.uiState.areControlsCollapsed)
-        model.disconnect()
+        let position = ControlStripPosition(edge: .left, fraction: 0.7)
+        model.moveControls(to: position)
+        model.setDeckDocked(true)
+        model.moveControls(to: ControlStripPosition(edge: .top))
+        model.setDeckDocked(false)
+        #expect(model.uiState.controlStripPosition == position)
+        let next = fixture.makeModel()
+        #expect(next.uiState.controlStripPosition == position)
+        #expect(next.uiState.areControlsCollapsed)
     }
 
     @Test func muteIsRemembered() throws {

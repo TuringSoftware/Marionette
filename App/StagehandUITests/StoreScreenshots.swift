@@ -125,8 +125,7 @@ final class StoreScreenshots: XCTestCase {
         Thread.sleep(forTimeInterval: 1.2)
     }
 
-    /// Takes the three pictures of the control strip: open, folded to its handle, and after the
-    /// handle has faded.
+    /// Captures the open control strip and its persistent handle.
     @MainActor
     private func captureStrip(_ app: XCUIApplication, as name: String) {
         app.showControls()
@@ -134,11 +133,8 @@ final class StoreScreenshots: XCTestCase {
         capture("\(name)-toolbar", settle: 0.8)
         app.buttons["collapse-controls"].waitToExist().tap()
         app.buttons["expand-controls"].waitToExist()
-        // The handle fades a few seconds after the last touch, so this picture cannot wait long.
         pointAtDocument(app)
         capture("\(name)-chevron", settle: 0.3)
-        _ = app.buttons["expand-controls"].waitForNonExistence(timeout: 20)
-        capture("\(name)-clean", settle: 1.0)
     }
 
     @MainActor

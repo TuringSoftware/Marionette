@@ -22,14 +22,19 @@ mode, and with VNC servers.
 
 ## Using the session controls
 
+- **Move the toolbar.** Drag it to any edge of the display. It turns to follow the edge and remembers
+  its position. Tap the six-dot grip to collapse the toolbar. Tap the grip again to reopen it.
+  When there’s room, zoom controls, Files, Mute Sound, View and Quality move out of More and onto
+  the toolbar. During a transfer, tap the progress ring to open Files. Disconnect is in More and in
+  the computer name menu.
 - **Fold like a laptop.** Type on the Mac keyboard and use the trackpad below the space bar.
   The switch on the right expands the trackpad or brings back the keys. Tap the computer name
   on the left to check the connection or disconnect.
 - **Unfold for the desktop.** Choose **More → Desktop Only** to fit the whole Mac, hide the keyboard
-  and collapse the controls. Touch the display to reveal the handle, then tap it to reopen the toolbar.
+  and collapse the controls. Tap the grip to reopen the toolbar.
   Folding and unfolding restores the last layout for each position.
-- **Use a phone in landscape.** Choose **More → Mac Keyboard**. On wide screens the controls move
-  beside the desktop, leaving the area above the keys clear. Hold the input button for other keyboards.
+- **Type on the remote computer.** Outside laptop mode the keyboard button opens the system
+  keyboard. Hold the button to choose the trackpad instead.
 
 ## Features
 

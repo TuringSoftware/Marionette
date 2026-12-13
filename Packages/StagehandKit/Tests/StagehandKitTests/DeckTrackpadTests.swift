@@ -451,7 +451,7 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
     /// The deck as on an iPhone Duo folded like a laptop, with the Mac keyboard up.
     private func keyboardUp(_ fixture: Fixture) async throws -> (SessionModel, DeckLayout) {
         let model = try await fixture.connectedModel()
-        model.setInputPanel(.deckKeyboard)
+        model.setDeckDocked(true)
         let layout = DeckLayout(in: ViewSize(width: 657, height: 420))
         model.setDeckLayout(layout, showsKeys: true)
         return (model, layout)
@@ -580,8 +580,9 @@ private func cell(of layout: DeckLayout) -> (width: Double, height: Double) {
         }
         grow()
         #expect(model.uiState.deckTrackpadGrowth == 1)
-        model.setDeckDocked(true)
+        model.setDeckDocked(false)
         #expect(model.uiState.deckTrackpadGrowth == 0)
+        model.setDeckDocked(true)
 
         grow()
         #expect(model.uiState.deckTrackpadGrowth == 1)

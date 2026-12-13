@@ -98,7 +98,8 @@ struct SessionPasteControl: View {
         switch tipArrowEdge {
         case .leading: .trailing
         case .trailing: .leading
-        case .top, .bottom: .top
+        case .top: .bottom
+        case .bottom: .top
         }
     }
 
@@ -110,9 +111,10 @@ struct SessionPasteControl: View {
         TipView(optionsTip, arrowEdge: tipArrowEdge)
             .frame(width: 230)
             .fixedSize(horizontal: false, vertical: true)
-            .alignmentGuide(.top) { $0[.bottom] + 4 }
-            .alignmentGuide(HorizontalAlignment.leading) { $0[.trailing] + 4 }
-            .alignmentGuide(HorizontalAlignment.trailing) { $0[.leading] - 4 }
+            .alignmentGuide(.top) { $0.height + 4 }
+            .alignmentGuide(.bottom) { _ in -4 }
+            .alignmentGuide(HorizontalAlignment.leading) { $0.width + 4 }
+            .alignmentGuide(HorizontalAlignment.trailing) { _ in -4 }
     }
 
     private var dot: some View {

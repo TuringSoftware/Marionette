@@ -54,11 +54,19 @@ extension XCUIApplication {
         }
     }
 
-    /// Opens the session's View menu, a submenu of More on the control strip.
-    func openViewMenu() {
+    /// A session command can be on the strip or inside More, depending on the available space.
+    func tapSessionControl(_ identifier: String) {
         showControls()
-        buttons["more-menu"].waitToExist().tap()
-        buttons["view-menu"].waitToExist().tap()
+        if identifier == "open-files", buttons["transfer-indicator"].exists {
+            buttons["transfer-indicator"].tap()
+            return
+        }
+        if !buttons[identifier].exists { buttons["more-menu"].waitToExist().tap() }
+        buttons[identifier].waitToExist().tap()
+    }
+
+    func openViewMenu() {
+        tapSessionControl("view-menu")
     }
 
     /// Shows the other display in a window of its own, from the View menu (iPad).
@@ -69,19 +77,22 @@ extension XCUIApplication {
         buttons["Show Other Display in New Window"].waitToExist().tap()
     }
 
-    /// Opens the control strip if it is folded into its handle. The handle fades when the screen
-    /// has not been touched for a while; a touch brings it back.
+    /// Opens the control strip if it is folded into its handle.
     func showControls() {
         if buttons["connection-menu"].exists { return }
         if buttons["collapse-controls"].waitForExistence(timeout: 2) { return }
-        let handle = buttons["expand-controls"]
-        if !handle.exists || !handle.isHittable { remoteDisplay.tap() }
-        handle.waitToExist().tap()
+        buttons["expand-controls"].waitToExist().tap()
         buttons["collapse-controls"].waitToExist()
     }
 
+    func disconnectSession() {
+        showControls()
+        buttons["more-menu"].waitToExist().tap()
+        buttons["Disconnect"].waitToExist().tap()
+    }
+
     /// Chooses the named state from the keyboard control's menu (press and hold): "Trackpad",
-    /// "Mac Keyboard", "System Keyboard" or "Hidden".
+    /// "System Keyboard" or "Hidden".
     func showInputPanel(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         showControls()
         let control = buttons["input-panel"].waitToExist()
@@ -155,8 +166,9 @@ extension XCUIApplication {
         Thread.sleep(forTimeInterval: 0.8)
     }
 
-    /// Enters full screen from the title bar's button.
+    /// Enters full screen from the control strip.
     func enterFullScreen() {
+        showControls()
         buttons["enter-full-screen"].waitToExist().tap()
         XCTAssertTrue(buttons["enter-full-screen"].waitForNonExistence(timeout: 5))
     }

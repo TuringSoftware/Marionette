@@ -46,8 +46,6 @@ public final class SessionModel: Identifiable {
         public var downloadsDirectory: () -> URL = { FileManager.default.temporaryDirectory }
         /// How often the local clipboard's change count is looked at while connected.
         public var clipboardPollInterval: Duration = .seconds(1)
-        /// How long the handle of a collapsed control strip stays before it fades; `nil` keeps it.
-        public var controlsHandleTimeout: Duration? = .seconds(4)
         /// Asks the device owner before protected secrets are used.
         public var owner: OwnerAuthentication = .simulated
 
@@ -239,7 +237,6 @@ public final class SessionModel: Identifiable {
     }
 
     private var chosenDisplayKey: String { "session.display.\(computer.id.uuidString)" }
-    @ObservationIgnored private var handleFadeTask: Task<Void, Never>?
     @ObservationIgnored private var keyboardOverlap = 0.0
     @ObservationIgnored private var deckOverlap = 0.0
     /// Plays haptics for gesture milestones; set by the platform layer.
@@ -286,7 +283,6 @@ public final class SessionModel: Identifiable {
             self.fileBrowser = transfer.flatMap { $0.canBrowse ? RemoteFileBrowserModel(transfer: $0) : nil }
         }
         transfers.destinationDirectory = dependencies.downloadsDirectory
-        scheduleHandleFade()
         prompts.isComputerSaved = computer.isDemo || dependencies.repository?.record(id: computer.id) != nil
         prompts.onRememberUsername = { [weak self] username in
             guard let self, !self.computer.isDemo, let repository = self.dependencies.repository else { return }
@@ -1054,9 +1050,7 @@ public final class SessionModel: Identifiable {
         // Switching between those two is about that pane only: unfolded, what was there before
         // comes back, and what the keyboard control brings up is as it was. The next fold brings
         // the choice back.
-        if uiState.isDeckDocked {
-            guard panel.isAvailableDocked else { return }
-        }
+        guard InputPanel.choices(docked: uiState.isDeckDocked).contains(panel) else { return }
         cancelGestures()
         uiState.inputPanel = panel
         if panel != .hidden, !uiState.isDeckDocked { lastShownPanel = panel }
@@ -1091,13 +1085,11 @@ public final class SessionModel: Identifiable {
             // The old stage can go away before receiving the software keyboard's hide notification.
             setKeyboardOverlap(0)
             setDeckOverlap(0)
-            handleFadeTask?.cancel()
             inputPanelBeforeDocking = uiState.inputPanel
             // Read at each fold: the choice may have been made in another window since this one opened.
             let chosen = SessionPreferences(defaults: dependencies.defaults).dockedInputPanel
             uiState.inputPanel = chosen ?? uiState.inputPanel.docked
         } else {
-            screenTouched()
             if let before = inputPanelBeforeDocking {
                 inputPanelBeforeDocking = nil
                 uiState.inputPanel = before
@@ -1106,7 +1098,7 @@ public final class SessionModel: Identifiable {
         }
     }
 
-    /// One step from a keyboard or a zoomed view to just the fitted Mac. The handle fades as usual.
+    /// One step from a keyboard or a zoomed view to just the fitted Mac.
     public func showDesktopOnly() {
         guard !uiState.isDeckDocked else { return }
         setInputPanel(.hidden)
@@ -1136,28 +1128,15 @@ public final class SessionModel: Identifiable {
         guard !uiState.isDeckDocked else { return }
         uiState.areControlsCollapsed = collapsed
         savePreferences()
-        uiState.isControlsHandleVisible = true
-        scheduleHandleFade()
     }
 
-    /// A finger touched the screen: the handle of a collapsed control strip shows itself again.
-    public func screenTouched() {
-        guard uiState.areControlsCollapsed, !uiState.isDeckDocked else { return }
-        if !uiState.isControlsHandleVisible { uiState.isControlsHandleVisible = true }
-        scheduleHandleFade()
-    }
-
-    /// The handle fades once the strip has been collapsed and the screen untouched for a while.
-    private func scheduleHandleFade() {
-        handleFadeTask?.cancel()
-        handleFadeTask = nil
-        guard uiState.areControlsCollapsed, let timeout = dependencies.controlsHandleTimeout else { return }
-        let clock = dependencies.clock
-        handleFadeTask = Task { [weak self] in
-            try? await clock.sleep(for: timeout)
-            guard let self, !Task.isCancelled, self.uiState.areControlsCollapsed else { return }
-            self.uiState.isControlsHandleVisible = false
-        }
+    /// Only a deliberate move changes the saved position, including when other sessions are open.
+    public func moveControls(to position: ControlStripPosition) {
+        guard !uiState.isDeckDocked else { return }
+        uiState.controlStripPosition = position
+        var preferences = SessionPreferences(defaults: dependencies.defaults)
+        preferences.controlStripPosition = position
+        preferences.save(to: dependencies.defaults)
     }
 
     public func setFilesPresented(_ presented: Bool) {
@@ -1593,7 +1572,6 @@ public final class SessionModel: Identifiable {
     public func handleTouches(_ samples: [TouchSample], on surface: TouchSurface, hitTested: Bool = false) {
         if surface == .deck {
             let effects = deckTouches.admit(samples, tapSlop: inputPreferences.gestureConfiguration.tapSlop, hitTested: hitTested)
-            if samples.contains(where: { $0.phase == .began }) { screenTouched() }
             apply(effects)
             return
         }
@@ -1618,7 +1596,6 @@ public final class SessionModel: Identifiable {
     }
 
     private func runTouches(_ samples: [TouchSample], on surface: TouchSurface) {
-        if samples.contains(where: { $0.phase == .began }) { screenTouched() }
         // Touches the system took away let go of a held button, but not by the person's choice.
         if samples.contains(where: { $0.phase == .cancelled }) { fileDrags.inputWillBeReleased(everything: false) }
         run(on: surface) { interpreter, context in interpreter.handle(samples, context: &context) }

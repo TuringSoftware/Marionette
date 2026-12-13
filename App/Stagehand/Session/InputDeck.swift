@@ -117,8 +117,8 @@ private struct DeckPanel: View {
                     deckShowsKeys: showsKeys,
                     trackpadFrames: trackpad.map(CGRect.init)
                 )
-                if !docked, !trackpad.isEmpty {
-                    TrackpadButton(session: session, showsKeys: showsKeys)
+                if !docked {
+                    TrackpadButton(session: session)
                         .placed(at: layout.trackpadButton)
                 }
             }
@@ -160,15 +160,13 @@ private struct TrackpadSurface: View {
     }
 }
 
-/// Goes between the Mac keyboard and the trackpad alone, with the glyphs the keyboard control has
-/// for the two. It lies on the trackpad, in the same place either way; a finger moving the pointer
-/// passes over it, and only one that starts on it presses it.
+/// Switches from the floating trackpad to the system keyboard. A finger moving the pointer
+/// passes over the button; only a touch that starts on it presses it.
 private struct TrackpadButton: View {
     let session: SessionModel
-    let showsKeys: Bool
 
     var body: some View {
-        let panel: InputPanel = showsKeys ? .trackpad : .deckKeyboard
+        let panel = InputPanel.systemKeyboard
         let symbol = ControlStrip.symbol(for: panel)
         Button {
             session.setInputPanel(panel)
@@ -181,6 +179,6 @@ private struct TrackpadButton: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityLabel(panel.title)
         .accessibilityShowsLargeContentViewer { Label(panel.title, systemImage: symbol) }
-        .accessibilityIdentifier(showsKeys ? "expand-trackpad" : "show-mac-keyboard")
+        .accessibilityIdentifier("show-system-keyboard")
     }
 }

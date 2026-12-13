@@ -84,8 +84,7 @@ Scripts/with-test-host.sh Scripts/store-assets.sh unstage
 - `stage` hides the Mac's Dock, because the app's control strip sits exactly where the Dock is,
   and opens the document in TextEdit, so that the desktop has something on it. `unstage` closes
   TextEdit, removes the document and gives the Dock its setting back.
-- Each session set captures the strip three times: open (`-toolbar`), folded to its handle
-  (`-chevron`) and after the handle has faded (`-clean`).
+- Each session set captures the strip open (`-toolbar`) and folded to its handle (`-chevron`).
 - A touch on the Mac's desktop sends the document window behind Finder, and a pointer left on the
   bottom edge brings the Dock back. Before each picture the test therefore touches the window's
   title bar and the script opens TextEdit again over SSH.
@@ -109,7 +108,7 @@ The laptop pose needs a person:
 1. `HOLD=600 Scripts/with-test-host.sh Scripts/store-assets.sh capture <simulator udid> duo docked`
    opens the session and waits.
 2. In DeviceHub's picture of the device, click the strip's keyboard control until the Mac keyboard
-   is below the fold, then the strip's chevron. Wait for the handle to fade.
+   is below the fold.
 3. `xcrun simctl io <simulator udid> screenshot --display=primary-1 Artifacts/app-store/captures/duo/docked-keyboard.png`
    is the fourth screenshot.
 4. Take a screen capture of DeviceHub (`screencapture -x <file>`) with the pointer away from the

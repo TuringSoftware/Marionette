@@ -88,9 +88,7 @@ final class LiveConnectionTests: XCTestCase {
         _ = connect(app, host, expecting: "Standard")
         Thread.sleep(forTimeInterval: 3)
         save(app, "live-standard-adaptive")
-        app.showControls()
-        app.buttons["more-menu"].waitToExist().tap()
-        app.buttons["quality-menu"].waitToExist().tap()
+        app.tapSessionControl("quality-menu")
         XCTAssertTrue(app.buttons["Adaptive Quality"].waitForExistence(timeout: 5), "Standard sessions offer a quality choice")
         app.buttons["Full Quality"].tap()
         Thread.sleep(forTimeInterval: 3)
@@ -123,8 +121,7 @@ final class LiveConnectionTests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         save(app, "live-ssh-tunnel-standard")
 
-        app.buttons["more-menu"].tap()
-        app.buttons["open-files"].waitToExist().tap()
+        app.tapSessionControl("open-files")
         // The Mac's home folder, listed over SFTP on the tunnel's own connection.
         let anyEntry = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "file-")).firstMatch
         XCTAssertTrue(anyEntry.waitForExistence(timeout: 30), "an SFTP listing should appear")
@@ -165,15 +162,13 @@ final class LiveConnectionTests: XCTestCase {
         // Plain VNC encrypts nothing, and says so.
         _ = waitConnected(app, expecting: "Standard · VNC · Not Secure")
         save(app, "live-vnc")
-        app.showControls()
-        app.buttons["more-menu"].waitToExist().tap()
-        app.buttons["quality-menu"].waitToExist().tap()
+        app.tapSessionControl("quality-menu")
         XCTAssertTrue(app.buttons["Adaptive Quality"].waitForExistence(timeout: 5), "VNC sessions offer a quality choice")
         save(app, "live-vnc-quality-menu")
         app.buttons["Full Quality"].tap()
         Thread.sleep(forTimeInterval: 3)
         save(app, "live-vnc-full")
-        app.buttons["close-session"].waitToExist().tap()
+        app.disconnectSession()
         delete(app, card: card)
     }
 
@@ -262,8 +257,7 @@ final class LiveConnectionTests: XCTestCase {
         let name = ProcessInfo.processInfo.environment["STAGEHAND_UPLOAD_NAME"] ?? "stagehand-live-upload.txt"
         let app = launchAndAdd(host) { _ in }
         _ = connect(app, host, expecting: "High Performance")
-        app.buttons["more-menu"].waitToExist().tap()
-        app.buttons["open-files"].waitToExist().tap()
+        app.tapSessionControl("open-files")
         // Without SSH the Mac cannot be browsed: sending, and an offer to sign in for more.
         app.buttons["files-send"].waitToExist(30).tap()
         save(app, "live-files-send-only")
@@ -323,9 +317,7 @@ final class LiveConnectionTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         save(app, "live-drag-after")
 
-        app.showControls()
-        app.buttons["more-menu"].waitToExist().tap()
-        app.buttons["open-files"].waitToExist().tap()
+        app.tapSessionControl("open-files")
         let row = app.element("transfer-\(name)")
         XCTAssertTrue(row.waitForExistence(timeout: 30), "letting go over the well should start a download of \(name)")
         let saved = NSPredicate(format: "label CONTAINS %@", "Saved to Files")
@@ -461,9 +453,7 @@ final class LiveConnectionTests: XCTestCase {
         if app.windows.firstMatch.frame.width < springboard.windows.firstMatch.frame.width || !app.buttons["more-menu"].isHittable {
             save(app, "live-drop-files-closed")
         }
-        app.showControls()
-        app.buttons["more-menu"].waitToExist().tap()
-        app.buttons["open-files"].waitToExist().tap()
+        app.tapSessionControl("open-files")
         let sent = NSPredicate(format: "label CONTAINS %@", "Sent")
         for name in ["wfh-drop-file.txt", "wfh-drop-folder"] {
             let row = app.element("transfer-\(name)")
@@ -712,7 +702,7 @@ final class LiveConnectionTests: XCTestCase {
 
     @MainActor
     private func disconnectAndDelete(_ app: XCUIApplication, _ host: Host) {
-        app.buttons["close-session"].waitToExist().tap()
+        app.disconnectSession()
         app.buttons["computer-\(host.address)"].waitToExist()
         delete(app, host)
     }

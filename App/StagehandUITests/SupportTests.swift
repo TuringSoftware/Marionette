@@ -29,13 +29,13 @@ final class SupportTests: XCTestCase {
         app.element("support-tip").buttons[title]
     }
 
-    /// One session with the first computer of the library, ended from its title bar.
+    /// One session with the first computer of the library, ended from its More menu.
     @MainActor
     private func holdSession(_ app: XCUIApplication) {
         app.buttons["computer-Studio Mac"].waitToExist().tap()
         app.remoteDisplay.waitToExist()
         XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))
-        app.buttons["close-session"].tap()
+        app.disconnectSession()
         app.buttons["computer-Studio Mac"].waitToExist()
     }
 

@@ -70,7 +70,6 @@ struct Fixture {
     var vnc: RecordingBackend?
     var reconnection = ReconnectionPolicy(attempts: 2, initialDelay: .milliseconds(5), maximumDelay: .milliseconds(5), jitter: 0)
     var clipboardPollInterval: Duration = .seconds(1)
-    var controlsHandleTimeout: Duration? = .seconds(4)
     var clock: any AppClock = SystemClock()
     /// Where received files go; the temporary directory when `nil`.
     var downloadsDirectory: URL?
@@ -107,7 +106,6 @@ struct Fixture {
         dependencies.bannerDuration = nil
         dependencies.reconnection = reconnection
         dependencies.clipboardPollInterval = clipboardPollInterval
-        dependencies.controlsHandleTimeout = controlsHandleTimeout
         dependencies.owner = owner
         if let downloadsDirectory { dependencies.downloadsDirectory = { downloadsDirectory } }
         let model = SessionModel(computer: computer, dependencies: dependencies)

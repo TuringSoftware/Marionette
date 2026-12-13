@@ -195,9 +195,8 @@ final class ScreenshotTests: XCTestCase {
 
     @MainActor
     func testSessionWithDeckKeyboard() {
-        capture("13-session-input-deck-keyboard", autoConnect: true) { app in
+        capture("13-session-input-deck-keyboard", autoConnect: true, extra: ["-StagehandFoldOverride", "docked"]) { app in
             waitForSession(app)
-            app.showInputPanel("Mac Keyboard")
             app.element("mac-keyboard").waitToExist()
             app.element("modifier-command").waitToExist().tap()
         }
@@ -329,8 +328,7 @@ final class ScreenshotTests: XCTestCase {
     func testFiles() {
         capture("23-files", autoConnect: true) { app in
             waitForSession(app)
-            app.buttons["more-menu"].waitToExist().tap()
-            app.buttons["open-files"].waitToExist().tap()
+            app.tapSessionControl("open-files")
             app.element("file-Documents").waitToExist().tap()
             app.element("file-Readme.txt").waitToExist().tap()
             app.element("transfer-Readme.txt").waitToExist()
@@ -341,8 +339,7 @@ final class ScreenshotTests: XCTestCase {
     func testFilesSendOnly() {
         capture("29-files-send-only", scenario: "files-send-only", autoConnect: true) { app in
             waitForSession(app)
-            app.buttons["more-menu"].waitToExist().tap()
-            app.buttons["open-files"].waitToExist().tap()
+            app.tapSessionControl("open-files")
             app.element("files-send").waitToExist()
         }
     }
@@ -378,19 +375,19 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The input deck with the Mac keyboard and with the trackpad alone, upright and on its side.
+    /// The system keyboard and the trackpad, upright and on their side.
     @MainActor
     func testInputDeckInEachOrientation() {
         defer { XCUIDevice.shared.orientation = .portrait }
         for orientation in ["portrait", "landscape"] {
-            for (number, panel) in [(61, "Mac Keyboard"), (62, "Trackpad")] {
+            for (number, panel) in [(61, "System Keyboard"), (62, "Trackpad")] {
                 let name = "\(number)-input-deck-\(panel == "Trackpad" ? "trackpad" : "keyboard")-\(orientation)"
                 var turned = true
                 capture(name, autoConnect: true, settle: 1.5) { app in
                     waitForSession(app)
                     if orientation == "landscape" { turned = app.turnToLandscape() }
                     app.showInputPanel(panel)
-                    app.element(panel == "Trackpad" ? "deck-trackpad" : "mac-keyboard").waitToExist()
+                    app.element(panel == "Trackpad" ? "deck-trackpad" : "keyboard-accessory").waitToExist()
                 }
                 // A device that did not turn must not leave an upright picture under this name.
                 if !turned { try? FileManager.default.removeItem(at: outputDirectory.appending(path: "\(name)-\(appearance).png")) }
@@ -543,7 +540,7 @@ final class ScreenshotTests: XCTestCase {
         capture("44-session-more-menu", autoConnect: true) { app in
             waitForSession(app)
             app.buttons["more-menu"].waitToExist().tap()
-            app.buttons["open-files"].waitToExist()
+            app.buttons["Disconnect"].waitToExist()
         }
         // High Dynamic Range is available only on a screen that shows HDR.
         capture("44b-session-more-menu-hdr-screen", autoConnect: true, extra: ["-StagehandHDRScreen"]) { app in

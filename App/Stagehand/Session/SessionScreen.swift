@@ -15,7 +15,6 @@ import StagehandKit
 struct SessionScreen: View {
     let session: SessionModel
     @Environment(\.launchOptions) private var launchOptions
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var haptics = GestureHaptics()
 
@@ -134,24 +133,14 @@ struct SessionScreen: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            if session.phase.isConnecting {
-                Button("Cancel", role: .cancel) { session.disconnect() }
-            } else {
-                Button("Disconnect", systemImage: "xmark", role: .close) { session.disconnect() }
-                    .accessibilityIdentifier("close-session")
-            }
-        }
-        if showsRemoteDisplay {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right") {
-                    if reduceMotion {
-                        session.setFullScreen(true)
-                    } else {
-                        withAnimation(.smooth) { session.setFullScreen(true) }
-                    }
+        if !showsRemoteDisplay {
+            ToolbarItem(placement: .topBarLeading) {
+                if session.phase.isConnecting {
+                    Button("Cancel", role: .cancel) { session.disconnect() }
+                } else {
+                    Button("Disconnect", systemImage: "xmark", role: .close) { session.disconnect() }
+                        .accessibilityIdentifier("close-session")
                 }
-                .accessibilityIdentifier("enter-full-screen")
             }
         }
     }

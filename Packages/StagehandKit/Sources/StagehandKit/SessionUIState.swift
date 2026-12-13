@@ -39,8 +39,15 @@ public enum InputPanel: String, Sendable, Hashable, Codable, CaseIterable {
         }
     }
 
-    /// The three the keyboard control can show; ``hidden`` is its other state.
-    public static let shown: [InputPanel] = [.trackpad, .deckKeyboard, .systemKeyboard]
+    /// Input choices when the keyboard shares the screen with the desktop.
+    public static let shown: [InputPanel] = [.trackpad, .systemKeyboard]
+
+    public static func choices(docked: Bool) -> [InputPanel] {
+        docked ? [.trackpad, .deckKeyboard] : shown + [.hidden]
+    }
+
+    /// Earlier versions could save the laptop keyboard as the default or last open panel.
+    var undocked: InputPanel { self == .deckKeyboard ? .systemKeyboard : self }
 
     public var title: String {
         switch self {
@@ -144,6 +151,7 @@ public struct SessionPreferences: Sendable, Hashable {
     public var isFullScreen = false
     /// The control strip is folded away into its handle.
     public var areControlsCollapsed = false
+    public var controlStripPosition: ControlStripPosition?
     public var accessoryPage: AccessoryPage = .keys
     /// Scale to Fit or Actual Size; a free zoom is not kept (it belongs to one desktop's size).
     public var zoomMode: ViewportModel.ZoomMode = .fit
@@ -168,6 +176,8 @@ public struct SessionPreferences: Sendable, Hashable {
     private static let defaultInputPanelKey = "input.defaultPanel"
     private static let dockedInputPanelKey = "session.dockedInputPanel"
     private static let fullScreenKey = "session.fullScreen"
+    private static let controlsEdgeKey = "session.controlsEdge"
+    private static let controlsFractionKey = "session.controlsFraction"
     private static let controlsCollapsedKey = "session.controlsCollapsed"
     private static let naturalScrollingKey = "input.naturalScrolling"
     private static let pointerSpeedKey = "input.pointerSpeed"
@@ -180,14 +190,17 @@ public struct SessionPreferences: Sendable, Hashable {
 
     public init(defaults: UserDefaults) {
         if let raw = defaults.string(forKey: Self.inputModeKey), let mode = InputMode(rawValue: raw) { inputMode = mode }
-        if let raw = defaults.string(forKey: Self.inputPanelKey), let panel = InputPanel(rawValue: raw) { inputPanel = panel }
+        if let raw = defaults.string(forKey: Self.inputPanelKey), let panel = InputPanel(rawValue: raw) { inputPanel = panel.undocked }
         if let raw = defaults.string(forKey: Self.defaultInputPanelKey), let panel = InputPanel(rawValue: raw), panel != .hidden {
-            defaultInputPanel = panel
+            defaultInputPanel = panel.undocked
         }
         if let raw = defaults.string(forKey: Self.dockedInputPanelKey), let panel = InputPanel(rawValue: raw), panel.isAvailableDocked {
             dockedInputPanel = panel
         }
         isFullScreen = defaults.bool(forKey: Self.fullScreenKey)
+        if let raw = defaults.string(forKey: Self.controlsEdgeKey), let edge = DisplayEdge(rawValue: raw) {
+            controlStripPosition = ControlStripPosition(edge: edge, fraction: defaults.double(forKey: Self.controlsFractionKey))
+        }
         areControlsCollapsed = defaults.bool(forKey: Self.controlsCollapsedKey)
         if defaults.object(forKey: Self.naturalScrollingKey) != nil { naturalScrolling = defaults.bool(forKey: Self.naturalScrollingKey) }
         if defaults.object(forKey: Self.pointerSpeedKey) != nil {
@@ -211,6 +224,8 @@ public struct SessionPreferences: Sendable, Hashable {
         defaults.set(defaultInputPanel.rawValue, forKey: Self.defaultInputPanelKey)
         defaults.set(dockedInputPanel?.rawValue, forKey: Self.dockedInputPanelKey)
         defaults.set(isFullScreen, forKey: Self.fullScreenKey)
+        defaults.set(controlStripPosition?.edge.rawValue, forKey: Self.controlsEdgeKey)
+        defaults.set(controlStripPosition?.fraction, forKey: Self.controlsFractionKey)
         defaults.set(areControlsCollapsed, forKey: Self.controlsCollapsedKey)
         defaults.set(naturalScrolling, forKey: Self.naturalScrollingKey)
         defaults.set(pointerSpeed, forKey: Self.pointerSpeedKey)
@@ -276,9 +291,8 @@ public final class SessionUIState {
     public var showsFullScreen: Bool { isDeckDocked || isWindowed || isFullScreen }
     /// The control strip is folded into its handle.
     public internal(set) var areControlsCollapsed: Bool
-    /// The handle of a collapsed control strip is showing. It goes away by itself after a while and
-    /// comes back when the screen is touched.
-    public internal(set) var isControlsHandleVisible = true
+    /// Until the first drag, the toolbar follows the system's bar placement.
+    public internal(set) var controlStripPosition: ControlStripPosition?
     /// How far the keyboard or the deck reaches up from the bottom of the stage; the control strip
     /// stays above it.
     public internal(set) var bottomObstruction = 0.0
@@ -294,6 +308,7 @@ public final class SessionUIState {
         inputPanel = preferences.inputPanel
         isFullScreen = preferences.isFullScreen
         areControlsCollapsed = preferences.areControlsCollapsed
+        controlStripPosition = preferences.controlStripPosition
         accessoryPage = preferences.accessoryPage
         viewport.setMode(preferences.zoomMode)
         zoomMode = viewport.mode
@@ -305,11 +320,7 @@ public final class SessionUIState {
         if isDeckDocked { return inputPanel.docked == .trackpad ? .trackpad : .keyboard }
         // The password field brings the system keyboard up; the deck makes way and comes back.
         if isPasswordEntryPresented { return nil }
-        switch inputPanel {
-        case .trackpad: return .trackpad
-        case .deckKeyboard: return .keyboard
-        case .systemKeyboard, .hidden: return nil
-        }
+        return inputPanel == .trackpad ? .trackpad : nil
     }
 
     /// Whether the system keyboard should be up. Never while the deck has a pane of its own.

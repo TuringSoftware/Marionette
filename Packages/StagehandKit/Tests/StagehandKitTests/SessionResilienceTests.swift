@@ -42,14 +42,14 @@ import Testing
         model.disconnect()
     }
 
-    /// The card that says the session is reconnecting, and its Disconnect button, would be under the keys.
+    /// The card that says the session is reconnecting, and its Disconnect button, would be under the trackpad.
     @Test func theDeckStandsAsideWhileTheSessionReconnects() async throws {
         var stuck = fastScenario()
         stuck.phaseDelay = .seconds(600)
         let fixture = try Fixture([fastScenario(), stuck])
         let model = try await fixture.connectedModel()
-        model.setInputPanel(.deckKeyboard)
-        #expect(model.shownDeckSurface == .keyboard)
+        model.setInputPanel(.trackpad)
+        #expect(model.shownDeckSurface == .trackpad)
         fixture.backend.sessions[0].simulateDisconnect(.connectionLost(detail: ""))
         try await waitUntil { if case .reconnecting = model.phase { true } else { false } }
         #expect(model.shownDeckSurface == nil)
