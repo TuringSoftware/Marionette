@@ -705,6 +705,19 @@ final class SessionFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testEnteringFullScreenWithTwoTapsDoesNotClickTheDesktop() {
+        let app = XCUIApplication.stagehand(autoConnect: true)
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))
+        let centre = CGVector(dx: 0.5, dy: 0.5)
+        let top = app.remoteDisplay.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+        let grip = app.buttons["collapse-controls"].waitToExist()
+        grip.coordinate(withNormalizedOffset: centre).press(forDuration: 0.15, thenDragTo: top)
+        app.buttons["enter-full-screen"].waitToExist().coordinate(withNormalizedOffset: centre).doubleTap()
+        app.buttons["exit-full-screen"].waitToExist()
+        XCTAssertTrue((app.remoteDisplay.value as? String ?? "").contains("0 clicks, 0 secondary clicks"))
+    }
+
+    @MainActor
     func testDoubleTappingTheGripDoesNotClickTheDesktop() {
         let app = XCUIApplication.stagehand(autoConnect: true)
         XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))

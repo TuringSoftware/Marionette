@@ -16,6 +16,7 @@ struct ControlStrip: View {
 
     @State private var gripFrame = CGRect.zero
     @State private var inputPanelFrame = CGRect.zero
+    @State private var fullScreenFrame = CGRect.zero
     @State private var previousTarget: CGRect?
     @GestureState private var translation: CGSize = .zero
     @Environment(\.layoutDirection) private var layoutDirection
@@ -38,11 +39,11 @@ struct ControlStrip: View {
         return layout {
             grip(collapsed: collapsed, vertical: vertical)
                 .id(collapsed)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("session-stage")) } action: { gripFrame = $0 }
+                .trackTarget($gripFrame)
             if !collapsed {
                 inputModeButton
                 inputPanelButton
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("session-stage")) } action: { inputPanelFrame = $0 }
+                    .trackTarget($inputPanelFrame)
                 if session.acceptsInput {
                     SessionPasteControl(session: session, tipArrowEdge: tipEdge(placement.edge))
                 }
@@ -52,13 +53,16 @@ struct ControlStrip: View {
                     fitButton
                 }
                 if !ui.isWindowed {
-                    if ui.isFullScreen {
-                        item("Exit Full Screen", systemImage: "arrow.down.right.and.arrow.up.left") { setFullScreen(false) }
-                            .accessibilityIdentifier("exit-full-screen")
-                    } else {
-                        item("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right") { setFullScreen(true) }
-                            .accessibilityIdentifier("enter-full-screen")
+                    Group {
+                        if ui.isFullScreen {
+                            item("Exit Full Screen", systemImage: "arrow.down.right.and.arrow.up.left") { setFullScreen(false) }
+                                .accessibilityIdentifier("exit-full-screen")
+                        } else {
+                            item("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right") { setFullScreen(true) }
+                                .accessibilityIdentifier("enter-full-screen")
+                        }
                     }
+                    .trackTarget($fullScreenFrame)
                 }
                 if placement.actions.hasViewControls {
                     groupDivider(spacing: placement.actions.groupSpacing, vertical: vertical)
@@ -333,6 +337,7 @@ struct ControlStrip: View {
     }
 
     private func setFullScreen(_ fullScreen: Bool) {
+        previousTarget = fullScreenFrame
         withAnimation(reduceMotion ? nil : .smooth) { session.setFullScreen(fullScreen) }
     }
 
@@ -529,6 +534,11 @@ struct ControlStripGlyph: View {
 }
 
 private extension View {
+    /// Preserve the hit area of controls that move the strip when tapped.
+    func trackTarget(_ target: Binding<CGRect>) -> some View {
+        onGeometryChange(for: CGRect.self) { $0.frame(in: .named("session-stage")) } action: { target.wrappedValue = $0 }
+    }
+
     /// Shrink only on the narrowest phones, where the strip would run past the screen's edges.
     func controlStripTarget() -> some View {
         frame(minWidth: 36, idealWidth: 44, maxWidth: 44, minHeight: 36, idealHeight: 44, maxHeight: 44)
