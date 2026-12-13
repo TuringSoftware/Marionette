@@ -1,9 +1,10 @@
 # Stagehand on TestFlight
 
-[Build](../.github/workflows/build.yml) creates one unsigned iOS archive for iPhone and iPad.
-It runs the package tests on every branch. On `main`, it also tests the laptop controls, Desktop
-Only, About and the local StoreKit fixture in an iPhone simulator. None of these steps uses Apple
-credentials. A tag or a pull request from a fork cannot start delivery.
+On `main`, [Build](../.github/workflows/build.yml) creates one unsigned iOS archive for iPhone and
+iPad, runs every package's tests and checks the laptop controls, Desktop Only, About and the local
+StoreKit fixture in an iPhone simulator. None of these steps uses Apple credentials.
+[Pull request checks](testing.md#continuous-integration-and-releases) depend on the files changed.
+Tags and pull requests cannot start delivery.
 
 ## Send a beta
 
