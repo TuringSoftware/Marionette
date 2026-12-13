@@ -66,14 +66,16 @@ public struct ControlStripPosition: Sendable, Hashable {
 
     public init(edge: DisplayEdge, fraction: Double = 0.5) {
         self.edge = edge
-        self.fraction = min(max(fraction, 0), 1)
+        self.fraction = fraction.isFinite ? min(max(fraction, 0), 1) : 0.5
     }
 }
 
 /// Geometry in stage points. A keyboard or fold can temporarily displace the toolbar without
 /// overwriting where the person put it.
 public struct ControlStripLayout: Sendable {
-    public let bounds: CGRect
+    private let bounds: CGRect
+    private let row: CGRect
+    private let column: CGRect
     public let edge: DisplayEdge
     public let vertical: Bool
     public let actions: ControlStripActions
@@ -82,22 +84,27 @@ public struct ControlStripLayout: Sendable {
     public let frame: CGRect
 
     public init(bounds: CGRect, position: ControlStripPosition, collapsed: Bool, acceptsInput: Bool,
-                windowed: Bool, transferring: Bool, availableActions: Set<ControlStripAction>) {
+                windowed: Bool, transferring: Bool, availableActions: Set<ControlStripAction>,
+                rowStart: CGFloat? = nil, systemColumn: CGRect? = nil) {
+        // The hinge and system icons limit where the strip rests, never which edge is nearest.
         self.bounds = bounds
+        let start = min(max(rowStart ?? bounds.minX, bounds.minX), bounds.maxX - 44)
+        row = CGRect(x: start, y: bounds.minY, width: bounds.maxX - start, height: bounds.height)
+        column = systemColumn ?? bounds
         // Input mode, keyboard, More and the handle. Paste and full screen depend on the session.
         let count = (collapsed ? 1 : 4 + (acceptsInput ? 1 : 0) + (windowed ? 0 : 1)) + (transferring ? 1 : 0)
         let padding = collapsed ? 0 : 8
         let minimum = CGFloat(count * 36 + padding)
-        let side = position.edge == .left || position.edge == .right
-        if side && bounds.height < minimum && bounds.width > bounds.height {
+        let side = position.edge.isVertical
+        if side && column.height < minimum && row.width > column.height {
             edge = .bottom
-        } else if !side && bounds.width < minimum && bounds.height > bounds.width {
+        } else if !side && row.width < minimum && column.height > row.width {
             edge = .right
         } else {
             edge = position.edge
         }
-        vertical = edge == .left || edge == .right
-        let available = vertical ? bounds.height : bounds.width
+        vertical = edge.isVertical
+        let available = vertical ? column.height : row.width
         let length = CGFloat(count * 44 + padding)
         actions = ControlStripActions(available: availableActions, space: collapsed ? 0 : available - length,
                                       stride: 44, fullScreenButton: !windowed && !collapsed, transferring: transferring)
@@ -105,18 +112,19 @@ public struct ControlStripLayout: Sendable {
         let extent = lengthWithoutSpacing + actions.totalSpacing
         let offset = (available - extent) * position.fraction
         if vertical {
-            frame = CGRect(x: edge == .left ? bounds.minX : bounds.maxX - 44,
-                           y: bounds.minY + offset, width: 44, height: extent)
+            frame = CGRect(x: edge == .left ? column.minX : column.maxX - 44,
+                           y: column.minY + offset, width: 44, height: extent)
         } else {
-            frame = CGRect(x: bounds.minX + offset, y: edge == .top ? bounds.minY : bounds.maxY - 44,
+            frame = CGRect(x: row.minX + offset, y: edge == .top ? bounds.minY : bounds.maxY - 44,
                            width: extent, height: 44)
         }
     }
 
     /// While dragging the toolbar follows the finger without rotating under it.
     public func centre(translation: CGSize) -> CGPoint {
-        let x = min(max(frame.minX + translation.width, bounds.minX), bounds.maxX - frame.width)
-        let y = min(max(frame.minY + translation.height, bounds.minY), bounds.maxY - frame.height)
+        let travel = bounds.union(frame)
+        let x = min(max(frame.minX + translation.width, travel.minX), travel.maxX - frame.width)
+        let y = min(max(frame.minY + translation.height, travel.minY), travel.maxY - frame.height)
         return CGPoint(x: x + frame.width / 2, y: y + frame.height / 2)
     }
 
@@ -127,16 +135,21 @@ public struct ControlStripLayout: Sendable {
             (.top, point.y - bounds.minY), (.bottom, bounds.maxY - point.y),
         ]
         let target = distances.min { $0.1 < $1.1 }?.0 ?? edge
-        let side = target == .left || target == .right
+        let side = target.isVertical
         let fraction: CGFloat
         if side != vertical {
-            fraction = side ? (point.y - bounds.minY) / bounds.height : (point.x - bounds.minX) / bounds.width
+            fraction = side ? (point.y - bounds.minY) / bounds.height : (point.x - row.minX) / row.width
         } else {
             let centre = centre(translation: translation)
-            let travel = side ? bounds.height - frame.height : bounds.width - frame.width
-            let offset = side ? centre.y - bounds.minY - frame.height / 2 : centre.x - bounds.minX - frame.width / 2
+            let track = target == edge ? column : bounds
+            let travel = side ? track.height - frame.height : row.width - frame.width
+            let offset = side ? centre.y - track.minY - frame.height / 2 : centre.x - row.minX - frame.width / 2
             fraction = travel > 0 ? offset / travel : 0.5
         }
         return ControlStripPosition(edge: target, fraction: fraction)
     }
+}
+
+private extension DisplayEdge {
+    var isVertical: Bool { self == .left || self == .right }
 }

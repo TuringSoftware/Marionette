@@ -14,6 +14,8 @@ struct ControlStrip: View {
     /// No floating layout when the deck has a pane of its own.
     var placement: ControlStripLayout?
 
+    @State private var gripFrame = CGRect.zero
+    @State private var previousGrip: CGRect?
     @GestureState private var translation: CGSize = .zero
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.openWindow) private var openWindow
@@ -35,6 +37,7 @@ struct ControlStrip: View {
         return layout {
             grip(collapsed: collapsed, vertical: vertical)
                 .id(collapsed)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("session-stage")) } action: { gripFrame = $0 }
             if !collapsed {
                 inputModeButton
                 inputPanelButton
@@ -60,7 +63,7 @@ struct ControlStrip: View {
                 }
             }
             if session.transfers.hasActivity {
-                StripTransferIndicator(session: session, vertical: vertical, compact: true)
+                StripTransferIndicator(session: session, compact: true)
             }
             if !collapsed {
                 additionalControls(placement.actions)
@@ -70,6 +73,7 @@ struct ControlStrip: View {
         .frame(width: placement.frame.width, height: placement.frame.height)
         .glassEffect(.regular, in: .capsule)
         .contentShape(.rect)
+        .environment(\.layoutDirection, layoutDirection)
         .highPriorityGesture(
             DragGesture(minimumDistance: 8, coordinateSpace: .named("session-stage"))
                 .updating($translation) { drag, translation, _ in translation = drag.translation }
@@ -83,7 +87,24 @@ struct ControlStrip: View {
         .animation(reduceMotion ? nil : .snappy, value: ui.controlStripPosition)
         .animation(reduceMotion ? nil : .snappy, value: ui.bottomObstruction)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // A quick second tap where the handle was must not paste or click the desktop.
+        .overlay {
+            if let previousGrip {
+                Color.clear.contentShape(.rect)
+                    .onTapGesture {}
+                    .frame(width: previousGrip.width, height: previousGrip.height)
+                    .position(x: previousGrip.midX, y: previousGrip.midY)
+                    .accessibilityHidden(true)
+            }
+        }
+        .task(id: previousGrip) {
+            guard previousGrip != nil else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { previousGrip = nil }
+        }
         .coordinateSpace(name: "session-stage")
+        // The position and drag use physical screen edges. The buttons keep the reading order.
+        .environment(\.layoutDirection, .leftToRight)
         .environment(\.colorScheme, .dark)
     }
 
@@ -112,7 +133,7 @@ struct ControlStrip: View {
                     groupDivider(spacing: gap)
                 }
                 if session.transfers.hasActivity {
-                    StripTransferIndicator(session: session, vertical: false)
+                    StripTransferIndicator(session: session)
                 }
                 additionalControls(actions)
                 HStack(spacing: 0) {
@@ -191,6 +212,7 @@ struct ControlStrip: View {
 
     private func grip(collapsed: Bool, vertical: Bool) -> some View {
         Button {
+            previousGrip = gripFrame
             session.setControlsCollapsed(!collapsed)
         } label: {
             gripDots(vertical: vertical, diameter: 3.5)
@@ -304,11 +326,7 @@ struct ControlStrip: View {
     }
 
     private func setFullScreen(_ fullScreen: Bool) {
-        if reduceMotion {
-            session.setFullScreen(fullScreen)
-        } else {
-            withAnimation(.smooth) { session.setFullScreen(fullScreen) }
-        }
+        withAnimation(reduceMotion ? nil : .smooth) { session.setFullScreen(fullScreen) }
     }
 
     // MARK: Adaptive controls
@@ -482,12 +500,11 @@ struct StripButtonStyle: ButtonStyle {
 /// the strip and its menus.
 private struct StripTransferIndicator: View {
     let session: SessionModel
-    let vertical: Bool
     var compact = false
 
     var body: some View {
         if let activity = session.transfers.activity {
-            TransferIndicator(activity: activity, vertical: vertical, compact: compact) { session.setFilesPresented(true) }
+            TransferIndicator(activity: activity, compact: compact) { session.setFilesPresented(true) }
         }
     }
 }

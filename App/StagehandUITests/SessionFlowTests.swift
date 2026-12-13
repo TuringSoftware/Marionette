@@ -199,7 +199,7 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
 
         app.enterFullScreen()
-        XCTAssertFalse(app.buttons["close-session"].isHittable)
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForNonExistence(timeout: 5))
         app.buttons["exit-full-screen"].waitToExist()
 
         app.buttons["collapse-controls"].tap()
@@ -216,7 +216,7 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["enter-full-screen"].exists, "still in full screen")
         app.buttons["exit-full-screen"].waitToExist()
         app.exitFullScreen()
-        app.buttons["more-menu"].waitToExist()
+        app.navigationBars.firstMatch.waitToExist()
     }
 
     @MainActor
@@ -635,7 +635,7 @@ final class SessionFlowTests: XCTestCase {
         // No title bar, and nothing that leaves full screen: the session is the window.
         app.buttons["more-menu"].waitToExist()
         XCTAssertFalse(app.buttons["enter-full-screen"].exists)
-        XCTAssertFalse(app.buttons["close-session"].exists && app.buttons["close-session"].isHittable)
+        XCTAssertFalse(app.navigationBars.firstMatch.exists)
         XCTAssertFalse(app.buttons["exit-full-screen"].exists)
         app.buttons["scale-to-fit"].waitToExist()
         XCTAssertFalse(app.buttons["Full Screen"].exists)
@@ -672,6 +672,31 @@ final class SessionFlowTests: XCTestCase {
         app.buttons["computer-Studio Mac"].waitToExist().tap()
         grip.waitToExist()
         XCTAssertLessThan(strip.frame.midY, app.remoteDisplay.frame.midY)
+    }
+
+    @MainActor
+    func testDraggingTheInputButtonToTheTopKeepsNoticesClear() {
+        let app = XCUIApplication.stagehand(scenario: "fallback", autoConnect: true)
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "Standard"))
+        let notice = app.element("session-banner").waitToExist()
+        let mode = app.buttons["toggle-input-mode"].waitToExist()
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+        mode.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.15, thenDragTo: top)
+        XCTAssertLessThan(app.element("control-strip").frame.maxY, notice.frame.minY)
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "touch mode"))
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "0 clicks"))
+        app.buttons["collapse-controls"].tap()
+        XCTAssertLessThan(app.buttons["expand-controls"].waitToExist().frame.maxY, notice.frame.minY)
+    }
+
+    @MainActor
+    func testDoubleTappingTheGripDoesNotClickTheDesktop() {
+        let app = XCUIApplication.stagehand(autoConnect: true)
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))
+        let grip = app.buttons["collapse-controls"].waitToExist()
+        grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap()
+        app.buttons["expand-controls"].waitToExist()
+        XCTAssertTrue((app.remoteDisplay.value as? String ?? "").contains("0 clicks"))
     }
 
     @MainActor

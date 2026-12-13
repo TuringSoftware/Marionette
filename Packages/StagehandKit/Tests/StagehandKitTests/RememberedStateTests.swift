@@ -293,6 +293,12 @@ import Testing
         #expect(next.uiState.inputPanel == .hidden)
     }
 
+    @Test func anEdgeWithoutAFractionCentresTheToolbar() throws {
+        let fixture = try Fixture()
+        fixture.defaults.set(DisplayEdge.top.rawValue, forKey: "session.controlsEdge")
+        #expect(fixture.makeModel().uiState.controlStripPosition == ControlStripPosition(edge: .top))
+    }
+
     @Test func movingTheHandleSurvivesFoldingAndReconnecting() throws {
         let fixture = try Fixture()
         let model = fixture.makeModel()

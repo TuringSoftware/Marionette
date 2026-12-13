@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-13. Show only the progress ring in the floating toolbar.
 
 import SwiftUI
 import StagehandKit
@@ -12,8 +13,6 @@ import StagehandKit
 /// opens Files.
 struct TransferIndicator: View {
     let activity: TransferQueue.Activity
-    /// Stacked, for the strip standing up as a column.
-    var vertical = false
     var compact = false
     var action: () -> Void
 
@@ -53,9 +52,8 @@ struct TransferIndicator: View {
     }
 
     var body: some View {
-        let layout = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 5))
         Button(action: action) {
-            layout {
+            HStack(spacing: 5) {
                 ZStack {
                     Circle()
                         .stroke(.primary.opacity(0.25), lineWidth: 2.5)
@@ -77,7 +75,7 @@ struct TransferIndicator: View {
                         .foregroundStyle(.primary)
                 }
             }
-            .padding(vertical ? .vertical : .horizontal, compact ? 0 : 9)
+            .padding(.horizontal, compact ? 0 : 9)
             .frame(minWidth: compact ? 36 : 44, idealWidth: 44, minHeight: compact ? 36 : 44, idealHeight: 44)
             .contentShape(.capsule)
         }

@@ -97,6 +97,34 @@ import Testing
         #expect(active.overflow == [.displays])
     }
 
+    @Test func aFoldLimitsTheRestingRowButIsNeverASnapEdge() {
+        let stage = CGRect(x: 8, y: 8, width: 784, height: 584)
+        for collapsed in [true, false] {
+            let strip = ControlStripLayout(bounds: stage, position: ControlStripPosition(edge: .bottom), collapsed: collapsed,
+                                           acceptsInput: true, windowed: false, transferring: false, availableActions: [.zoom],
+                                           rowStart: 414)
+            #expect(strip.frame.minX >= 414)
+            let drag = CGSize(width: 300 - strip.frame.midX, height: -550)
+            #expect(strip.centre(translation: drag).x == 300)
+            let drop = strip.drop(at: CGPoint(x: 300, y: 18), translation: drag)
+            #expect(drop == ControlStripPosition(edge: .top, fraction: 0))
+        }
+    }
+
+    @Test func aShortSystemColumnDoesNotMoveTheTopSnapEdge() {
+        let column = CGRect(x: 0, y: 140, width: 44, height: 200)
+        let strip = ControlStripLayout(bounds: bounds, position: ControlStripPosition(edge: .left), collapsed: true,
+                                       acceptsInput: true, windowed: false, transferring: false, availableActions: [],
+                                       systemColumn: column)
+        #expect(column.contains(strip.frame))
+        let drop = strip.drop(at: CGPoint(x: 22, y: 120), translation: CGSize(width: 0, height: -120))
+        #expect(drop == ControlStripPosition(edge: .left, fraction: 0))
+    }
+
+    @Test func invalidFractionsCentreTheStrip() {
+        #expect(ControlStripPosition(edge: .top, fraction: .nan) == ControlStripPosition(edge: .top))
+    }
+
     @Test func draggingPastACornerStopsAtTheSafeArea() {
         let strip = layout(.bottom, in: bounds)
         let translation = CGSize(width: -700, height: 500)

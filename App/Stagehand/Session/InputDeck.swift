@@ -10,8 +10,8 @@ import StagehandKit
 /// The lower pane of a session: a trackpad, with or without the Mac keyboard on it.
 ///
 /// Folded like a laptop, the deck always fills the pane below the fold. Otherwise it is a panel over
-/// the bottom of the remote display, shown when the keyboard control chose the trackpad or the Mac
-/// keyboard. The deck stays in the view tree; only what it draws changes.
+/// the bottom of the remote display, shown when the keyboard control chose the trackpad.
+/// The deck stays in the view tree; only what it draws changes.
 struct InputDeck: View {
     let session: SessionModel
     @Environment(\.foldContext) private var fold

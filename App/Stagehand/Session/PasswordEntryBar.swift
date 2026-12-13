@@ -1,5 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Modified 2026-12-13. Share the password field clearance with the fitted desktop.
 
 import SwiftUI
 import StagehandKit
@@ -32,9 +33,12 @@ struct PasswordEntryBar: View {
         return max(12 + inset, division.maxX + 8)
     }
 
+    static func bottomPadding(_ ui: SessionUIState, inset: CGFloat) -> CGFloat {
+        max(ui.bottomObstruction + 8, ui.showsFullScreen ? 10 : inset + 4)
+    }
+
     var body: some View {
-        let ui = session.uiState
-        let bottom = max(ui.bottomObstruction + 8, ui.showsFullScreen ? 10 : bottomInset + 4)
+        let bottom = Self.bottomPadding(session.uiState, inset: bottomInset)
         HStack(spacing: 4) {
             Button(action: cancel) {
                 ControlStripGlyph(systemImage: "xmark")

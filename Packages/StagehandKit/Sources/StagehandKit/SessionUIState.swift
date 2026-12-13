@@ -28,7 +28,7 @@ public enum InputPanel: String, Sendable, Hashable, Codable, CaseIterable {
 
     /// Whether the panel can be had folded like a laptop, where the lower pane always holds the
     /// trackpad or the Mac keyboard.
-    public var isAvailableDocked: Bool { self == .trackpad || self == .deckKeyboard }
+    public var isAvailableDocked: Bool { Self.choices(docked: true).contains(self) }
 
     /// What the panel becomes folded like a laptop: the trackpad stays the trackpad, and anything
     /// else becomes the Mac keyboard, which has a trackpad of its own in the room the pane leaves.
@@ -199,7 +199,8 @@ public struct SessionPreferences: Sendable, Hashable {
         }
         isFullScreen = defaults.bool(forKey: Self.fullScreenKey)
         if let raw = defaults.string(forKey: Self.controlsEdgeKey), let edge = DisplayEdge(rawValue: raw) {
-            controlStripPosition = ControlStripPosition(edge: edge, fraction: defaults.double(forKey: Self.controlsFractionKey))
+            let fraction = defaults.object(forKey: Self.controlsFractionKey) as? Double
+            controlStripPosition = ControlStripPosition(edge: edge, fraction: fraction ?? 0.5)
         }
         areControlsCollapsed = defaults.bool(forKey: Self.controlsCollapsedKey)
         if defaults.object(forKey: Self.naturalScrollingKey) != nil { naturalScrolling = defaults.bool(forKey: Self.naturalScrollingKey) }

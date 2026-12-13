@@ -1,6 +1,6 @@
 // Copyright © 2026 Turing Software, LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Modified 2026-12-12. Adapt session controls to the fold and full-screen desktop.
+// Modified 2026-12-13. Keep the fitted desktop and connection notices clear of the toolbar.
 
 import RemoteDesktopCore
 import RemoteDesktopInteraction
@@ -49,21 +49,17 @@ struct RemoteDisplayStage: View {
             height: max(44, size.height - top - max(safe.bottom, ui.bottomObstruction) - 8)
         )
         let position = ui.controlStripPosition ?? ControlStripPosition(edge: side ?? .bottom)
-        func layout(in area: CGRect) -> ControlStripLayout {
+        func layout(column: CGRect? = nil) -> ControlStripLayout {
             ControlStripLayout(
-                bounds: area, position: position, collapsed: ui.areControlsCollapsed,
+                bounds: bounds, position: position, collapsed: ui.areControlsCollapsed,
                 acceptsInput: session.acceptsInput, windowed: ui.isWindowed, transferring: session.transfers.hasActivity,
-                availableActions: session.controlStripActions
+                availableActions: session.controlStripActions,
+                rowStart: fold.pose == .book ? fold.division.map { $0.maxX + 8 } : nil,
+                systemColumn: column
             )
         }
 
-        let standard = layout(in: bounds)
-        // Only a horizontal row can cross the book fold. Side columns belong at the
-        // outside edges, so the fitted desktop can still span both pages.
-        if fold.pose == .book, !standard.vertical, let division = fold.division {
-            let start = max(bounds.minX, division.maxX + 8)
-            return layout(in: CGRect(x: start, y: top, width: max(44, bounds.maxX - start), height: bounds.height))
-        }
+        let standard = layout()
         guard let side, side == position.edge, standard.vertical, fold.pose == .flat else { return standard }
         // Centre the strip in the system column if it can hold the same buttons. The camera
         // can be at either end, and a Live Activity can change the space below the clock.
@@ -83,9 +79,7 @@ struct RemoteDisplayStage: View {
             }
         }
         guard end - start >= standard.lengthWithoutSpacing else { return standard }
-        let minX = side == .left ? x - 22 : bounds.minX
-        let maxX = side == .right ? x + 22 : bounds.maxX
-        return layout(in: CGRect(x: minX, y: start, width: maxX - minX, height: end - start))
+        return layout(column: CGRect(x: x - 22, y: start, width: 44, height: end - start))
     }
 
     /// Only the fitted picture makes room for controls. Moving the strip must never resize the
@@ -98,11 +92,13 @@ struct RemoteDisplayStage: View {
             if side == .left { fit.left = 0 }
             if side == .right { fit.right = 0 }
         }
+        if ui.isPasswordEntryPresented {
+            fit.bottom = PasswordEntryBar.bottomPadding(ui, inset: safe.bottom) + 50
+            return fit
+        }
         guard !isDocked else { return fit }
         fit.bottom = max(fit.bottom, ui.bottomObstruction)
-        if ui.isPasswordEntryPresented {
-            fit.bottom = max(ui.bottomObstruction + 8, ui.showsFullScreen ? 10 : safe.bottom + 4) + 50
-        } else if !ui.areControlsCollapsed {
+        if !ui.areControlsCollapsed {
             switch strip.edge {
             case .left: fit.left = max(fit.left, strip.frame.maxX + 6)
             case .right: fit.right = max(fit.right, size.width - strip.frame.minX + 6)
@@ -181,6 +177,19 @@ struct RemoteDisplayStage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .ignoresSafeArea(ignoredRegions, edges: ignoredEdges)
             }
+            .overlay { StageStatus(session: session) }
+            .overlay(alignment: .top) {
+                // The drop well has the top of the picture while files are dragged there.
+                if let banner = session.banner, session.fileDrags.remoteDrag == nil {
+                    let ui = session.uiState
+                    let edge = isDocked || ui.isPasswordEntryPresented ? nil : strip.edge
+                    let top = edge == .top ? strip.frame.maxY - safe.top + 8 : 8
+                    SessionBannerView(banner: banner) { session.dismissBanner() }
+                        .padding(.horizontal, edge == .left || edge == .right ? 60 : 16)
+                        .padding(.top, max(top, ui.isWindowed ? 44 : 8))
+                        .environment(\.colorScheme, .dark)
+                }
+            }
             .onChange(of: metrics, initial: true) { _, new in
                 session.stageLayoutChanged(size: new.size, safeArea: new.insets, deviceScale: new.scale)
             }
@@ -188,19 +197,6 @@ struct RemoteDisplayStage: View {
         // The keyboard must not resize the stage; the viewport model slides the desktop instead.
         .ignoresSafeArea(isDocked ? [] : .keyboard)
         .background { Color.black.ignoresSafeArea() }
-        .overlay { StageStatus(session: session) }
-        .overlay(alignment: .top) {
-            // The drop well has the top of the picture while files are dragged there; a notice waits.
-            if let banner = session.banner, session.fileDrags.remoteDrag == nil {
-                SessionBannerView(banner: banner) { session.dismissBanner() }
-                    .padding(.horizontal)
-                    // A window smaller than the screen has the system's window controls in its
-                    // top corner; the notice sits below them.
-                    .padding(.top, session.uiState.isWindowed ? 44 : 8)
-                    // Like the bars, this floats over a picture whose surround is black.
-                    .environment(\.colorScheme, .dark)
-            }
-        }
     }
 }
 
