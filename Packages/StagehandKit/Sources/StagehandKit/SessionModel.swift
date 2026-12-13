@@ -255,6 +255,7 @@ public final class SessionModel: Identifiable {
         isAudioMuted = dependencies.mutesAudio || preferences.isAudioMuted
         isHDREnabled = preferences.isHDREnabled
         uiState = SessionUIState(preferences: preferences)
+        if computer.observeOnly { uiState.inputPanel = .hidden }
         lastShownPanel = preferences.inputPanel == .hidden ? preferences.defaultInputPanel : preferences.inputPanel
         inputPreferences = preferences
         let gestures = preferences.gestureConfiguration
@@ -1045,7 +1046,7 @@ public final class SessionModel: Identifiable {
 
     /// What the keyboard control shows at the bottom of the screen. Kept for the next session.
     public func setInputPanel(_ panel: InputPanel) {
-        guard panel != uiState.inputPanel else { return }
+        guard !computer.observeOnly, panel != uiState.inputPanel else { return }
         // Folded like a laptop the lower pane holds the trackpad or the Mac keyboard, nothing else.
         // Switching between those two is about that pane only: unfolded, what was there before
         // comes back, and what the keyboard control brings up is as it was. The next fold brings
@@ -2163,7 +2164,7 @@ public final class SessionModel: Identifiable {
         // Start from what is stored, so settings changed elsewhere while this session was open are kept.
         var preferences = SessionPreferences(defaults: dependencies.defaults)
         preferences.inputMode = inputModeBeforeExternal ?? uiState.inputMode
-        preferences.inputPanel = inputPanelBeforeDocking ?? uiState.inputPanel
+        if !computer.observeOnly { preferences.inputPanel = inputPanelBeforeDocking ?? uiState.inputPanel }
         if let dockedInputPanel { preferences.dockedInputPanel = dockedInputPanel }
         preferences.isFullScreen = uiState.isFullScreen
         preferences.areControlsCollapsed = uiState.areControlsCollapsed

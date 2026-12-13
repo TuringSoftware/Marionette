@@ -45,7 +45,7 @@ their pointer and keyboard focus, so ask first, and do it only while they are aw
 - Read every capture before rendering, and `sheet.png` and each finished picture afterwards. Look
   for a keyboard left up from the last session, the Mac's Dock back on screen, the document window
   greyed behind Finder, a line of text selected, a menu open on the Mac, and a `-chevron` picture
-  whose handle has already faded.
+  whose toolbar is still expanded.
 - No picture may show a real computer's name, an address or an account. The library is seeded for
   that reason; the session pictures show only the staged Mac's desktop.
 - Check each finished picture's size and that it has no alpha channel (`sips -g pixelWidth -g

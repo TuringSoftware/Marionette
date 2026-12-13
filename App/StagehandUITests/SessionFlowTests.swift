@@ -173,6 +173,13 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertFalse(app.secureTextFields["prompt-password"].exists)
     }
 
+    // A hidden navigation bar can still be in the hierarchy. Its title is a button or static text.
+    @MainActor
+    private func sessionTitle(in app: XCUIApplication) -> XCUIElement {
+        app.navigationBars.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Studio Mac")).firstMatch
+    }
+
     @MainActor
     func testKeyboardControlFullScreenAndStripCarryOverToTheNextSession() {
         let app = XCUIApplication.stagehand(autoConnect: true)
@@ -199,7 +206,7 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
 
         app.enterFullScreen()
-        XCTAssertTrue(app.navigationBars.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(sessionTitle(in: app).waitForNonExistence(timeout: 5))
         app.buttons["exit-full-screen"].waitToExist()
 
         app.buttons["collapse-controls"].tap()
@@ -216,7 +223,7 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["enter-full-screen"].exists, "still in full screen")
         app.buttons["exit-full-screen"].waitToExist()
         app.exitFullScreen()
-        app.navigationBars.firstMatch.waitToExist()
+        sessionTitle(in: app).waitToExist()
     }
 
     @MainActor
@@ -635,17 +642,22 @@ final class SessionFlowTests: XCTestCase {
         // No title bar, and nothing that leaves full screen: the session is the window.
         app.buttons["more-menu"].waitToExist()
         XCTAssertFalse(app.buttons["enter-full-screen"].exists)
-        XCTAssertFalse(app.navigationBars.firstMatch.exists)
+        XCTAssertFalse(sessionTitle(in: app).exists)
         XCTAssertFalse(app.buttons["exit-full-screen"].exists)
         app.buttons["scale-to-fit"].waitToExist()
         XCTAssertFalse(app.buttons["Full Screen"].exists)
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
+        let grip = app.buttons["collapse-controls"].waitToExist()
+        grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.15, thenDragTo: top)
+        XCTAssertLessThan(app.element("control-strip").frame.midY, app.remoteDisplay.frame.midY)
+        XCTAssertGreaterThanOrEqual(grip.frame.minY, 44)
         app.buttons["more-menu"].waitToExist().tap()
         app.buttons["Disconnect"].waitToExist().tap()
         app.buttons["computer-Studio Mac"].waitToExist()
     }
 
     @MainActor
-    func testMovingTheToolbarAndItsHandleDoesNotClickTheDesktop() {
+    func testMovingTheToolbarAndItsHandleDoesNotClickTheDesktop() throws {
         let app = XCUIApplication.stagehand(autoConnect: true)
         XCTAssertTrue(app.waitForRemoteDisplay(containing: "High Performance"))
         let centre = CGVector(dx: 0.5, dy: 0.5)
@@ -658,8 +670,11 @@ final class SessionFlowTests: XCTestCase {
         XCTAssertLessThan(strip.frame.midX, app.remoteDisplay.frame.midX)
         XCTAssertLessThanOrEqual(grip.frame.maxY, app.buttons["toggle-input-mode"].frame.minY)
         XCTAssertFalse(app.buttons["enter-full-screen"].frame.intersects(app.buttons["input-panel"].frame))
+        let value = try XCTUnwrap(app.remoteDisplay.value as? String)
+        let fitted = try XCTUnwrap(value.components(separatedBy: ", ").first { $0.hasPrefix("zoom ") })
         grip.tap()
         let handle = app.buttons["expand-controls"].waitToExist()
+        XCTAssertTrue(app.waitForRemoteDisplay(containing: fitted), "the grip still needs room beside the desktop")
         let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
         handle.coordinate(withNormalizedOffset: centre).press(forDuration: 0.15, thenDragTo: top)
         handle.tap()

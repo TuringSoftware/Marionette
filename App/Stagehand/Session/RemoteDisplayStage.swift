@@ -42,7 +42,8 @@ struct RemoteDisplayStage: View {
     private func controlStrip(in size: CGSize, safe: ViewInsets, side: DisplayEdge?, proxy: GeometryProxy) -> ControlStripLayout {
         let ui = session.uiState
         let left = safe.left + 8
-        let top = safe.top + 8
+        // In a window the system controls occupy a top corner inside the safe area.
+        let top = safe.top + (ui.isWindowed ? 44 : 8)
         let bounds = CGRect(
             x: left, y: top,
             width: max(44, size.width - left - safe.right - 8),
@@ -98,13 +99,11 @@ struct RemoteDisplayStage: View {
         }
         guard !isDocked else { return fit }
         fit.bottom = max(fit.bottom, ui.bottomObstruction)
-        if !ui.areControlsCollapsed {
-            switch strip.edge {
-            case .left: fit.left = max(fit.left, strip.frame.maxX + 6)
-            case .right: fit.right = max(fit.right, size.width - strip.frame.minX + 6)
-            case .top: fit.top = strip.frame.maxY + 6
-            case .bottom: fit.bottom = size.height - strip.frame.minY + 6
-            }
+        switch strip.edge {
+        case .left: fit.left = max(fit.left, strip.frame.maxX + 6)
+        case .right: fit.right = max(fit.right, size.width - strip.frame.minX + 6)
+        case .top: fit.top = strip.frame.maxY + 6
+        case .bottom: fit.bottom = size.height - strip.frame.minY + 6
         }
         return fit
     }

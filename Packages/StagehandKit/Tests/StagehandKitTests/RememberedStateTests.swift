@@ -293,6 +293,19 @@ import Testing
         #expect(next.uiState.inputPanel == .hidden)
     }
 
+    @Test(arguments: [InputPanel.trackpad, .systemKeyboard])
+    func viewOnlyLeavesTheRememberedInputPanelForTheNextSession(_ panel: InputPanel) throws {
+        var fixture = try Fixture()
+        fixture.makeModel().setInputPanel(panel)
+        fixture.computer.observeOnly = true
+        let model = fixture.makeModel()
+        model.toggleInputPanel()
+        model.setFullScreen(true)
+        #expect(model.uiState.inputPanel == .hidden)
+        #expect(!model.uiState.isKeyboardRequested)
+        #expect(SessionPreferences(defaults: fixture.defaults).inputPanel == panel)
+    }
+
     @Test func anEdgeWithoutAFractionCentresTheToolbar() throws {
         let fixture = try Fixture()
         fixture.defaults.set(DisplayEdge.top.rawValue, forKey: "session.controlsEdge")

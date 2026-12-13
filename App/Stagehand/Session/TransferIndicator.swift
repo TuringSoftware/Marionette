@@ -76,7 +76,8 @@ struct TransferIndicator: View {
                 }
             }
             .padding(.horizontal, compact ? 0 : 9)
-            .frame(minWidth: compact ? 36 : 44, idealWidth: 44, minHeight: compact ? 36 : 44, idealHeight: 44)
+            .frame(minWidth: compact ? 36 : 44, idealWidth: 44, maxWidth: compact ? 44 : nil,
+                   minHeight: compact ? 36 : 44, idealHeight: 44, maxHeight: 44)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)

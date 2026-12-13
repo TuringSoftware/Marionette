@@ -126,6 +126,7 @@ struct StagehandCommands: Commands {
                         .keyboardShortcut(session?.inputPanelAfterToggle == panel ? KeyboardShortcut(KeyEquivalent(AppShortcut.inputPanel), modifiers: AppShortcut.modifiers) : nil)
                 }
             }
+            .disabled(session?.acceptsInput != true)
             Menu("Paste") {
                 Button("From Clipboard") { session?.pasteDeviceClipboard() }
                 Button("Password…") { session?.setPasswordEntryPresented(true) }
