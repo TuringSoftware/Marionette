@@ -101,6 +101,7 @@ public struct SessionFeatures: Sendable, Hashable {
         }
     }
 
+    public var statistics: Availability = .unavailable(.notSupportedByBackend)
     public var audio: Availability = .unavailable(.notSupportedByBackend)
     public var clipboard: Availability = .unavailable(.notSupportedByBackend)
     public var fileTransfer: Availability = .unavailable(.notSupportedByBackend)
@@ -124,6 +125,7 @@ public struct SessionFeatures: Sendable, Hashable {
     public init() {}
 
     init(_ capabilities: SessionCapabilities) {
+        statistics = Availability(capabilities.statistics)
         audio = Availability(capabilities.audio)
         clipboard = Availability(capabilities.clipboard)
         fileTransfer = Availability(capabilities.fileTransfer)

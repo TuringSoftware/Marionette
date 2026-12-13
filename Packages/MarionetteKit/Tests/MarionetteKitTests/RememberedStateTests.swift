@@ -9,6 +9,80 @@ import Testing
 
 @MainActor
 @Suite struct RememberedStateTests {
+    @Test func performanceOverlayRemembersVisibilityAndPosition() throws {
+        let fixture = try Fixture()
+        let model = fixture.makeModel()
+        #expect(model.showsPerformance)
+        #expect(model.performancePosition == .topRight)
+        model.setShowsPerformance(false)
+        let position = PerformancePosition(x: 0.21, y: 0.67)
+        model.movePerformanceOverlay(to: position)
+        let next = fixture.makeModel()
+        #expect(!next.showsPerformance)
+        #expect(next.performancePosition == position)
+    }
+
+    @Test func overlaySnapsOnlyNearCornersAndGrowsInward() {
+        let area = CGSize(width: 400, height: 700)
+        let panel = CGSize(width: 200, height: 44)
+        let start = PerformancePosition.topRight
+        #expect(start.origin(in: area, panel: panel) == CGPoint(x: 200, y: 28))
+        let short = CGSize(width: 400, height: panel.height + 50)
+        #expect(start.released(in: short, panel: panel, translation: .zero) == start)
+        let narrow = CGSize(width: panel.width, height: area.height)
+        #expect(start.released(in: narrow, panel: panel, translation: .zero) == start)
+        let free = start.released(in: area, panel: panel, translation: CGSize(width: -120, height: 300))
+        #expect(free.origin(in: area, panel: panel) == CGPoint(x: 80, y: 328))
+        let rotated = CGSize(width: 700, height: 400)
+        #expect(free.origin(in: rotated, panel: panel) == CGPoint(x: 200, y: 178))
+        let near = free.released(in: area, panel: panel, translation: CGSize(width: -56, height: 296))
+        #expect(near.origin(in: area, panel: panel) == CGPoint(x: 0, y: 656))
+        #expect(near.origin(in: area, panel: CGSize(width: 268, height: 240)) == CGPoint(x: 0, y: 460))
+        let far = free.released(in: area, panel: panel, translation: CGSize(width: -55, height: 296))
+        #expect(far.origin(in: area, panel: panel) == CGPoint(x: 25, y: 624))
+        let top = free.released(in: area, panel: panel, translation: CGSize(width: 0, height: -500))
+        #expect(top.origin(in: area, panel: panel) == CGPoint(x: 80, y: 0))
+        #expect(start.origin(in: CGSize(width: 100, height: 30), panel: panel) == .zero)
+    }
+
+    @Test func hiddenOverlayKeepsSamplingUntilTheSessionStops() async throws {
+        let fixture = try Fixture()
+        var preferences = SessionPreferences()
+        preferences.showsPerformance = false
+        preferences.save(to: fixture.defaults)
+        let model = try await fixture.connectedModel()
+        #expect(!model.showsPerformance)
+        try await waitUntil { model.performanceHistory.samples.count >= 2 }
+        let first = model.performanceHistory.samples.first?.time
+        model.setShowsPerformance(true)
+        #expect(model.performanceHistory.samples.first?.time == first)
+        #expect(model.performanceHistory.latest.bitrate != nil)
+        model.setShowsPerformance(false)
+        try await waitUntil { model.performanceHistory.samples.count >= 3 }
+        model.setShowsPerformance(true)
+        #expect(model.performanceHistory.samples.first?.time == first)
+        model.sceneDidEnterBackground()
+        #expect(model.performanceHistory.samples.isEmpty)
+        model.sceneWillEnterForeground()
+        try await waitUntil { !model.performanceHistory.samples.isEmpty }
+        model.disconnect()
+        #expect(model.performanceHistory.samples.isEmpty)
+    }
+
+    @Test func performanceHistoryKeepsThirtySecondsIncludingIdleSamples() {
+        let start = ContinuousClock.now
+        var history = PerformanceHistory()
+        for second in [0, 1, 31] {
+            history.record(SessionStatistics(framesPerSecond: Double(second)), at: start + .seconds(second))
+        }
+        #expect(history.samples.map(\.fps) == [1, 31])
+        history.record(SessionStatistics(), at: start + .seconds(32))
+        #expect(history.samples.map(\.fps) == [31, nil])
+        #expect(history.latest.framesPerSecond == nil)
+        history.record(SessionStatistics(framesPerSecond: 0), at: start + .seconds(63))
+        #expect(history.samples.map(\.fps) == [0])
+    }
+
     @Test func aFirstSessionShowsTheWholeInterface() throws {
         let model = try Fixture().makeModel()
         #expect(model.uiState.inputPanel == .hidden)
