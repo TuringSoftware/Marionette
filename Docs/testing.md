@@ -102,6 +102,11 @@ it under the same identifier. In a simulator the App Store is stood in for by
 Xcode, and the UI tests load it with `SKTestSession`. An app launched with `simctl` has no store, and
 the sheet shows the donation as unavailable.
 
+On a fresh iOS 27.0–27.2 simulator, StoreKit can miss the first test session's configuration.
+CI runs `SupportTests/testOpeningSupportUsStartsTheCountAgain` in its own test process first.
+That test opens the sheet without making a purchase. The full suite then runs on the same simulator.
+Apple lists the [first-launch fix in iOS 27.3](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-27_3-release-notes).
+
 ### The iPhone Duo simulator
 
 The simulator boots closed, showing its outer display. DeviceHub

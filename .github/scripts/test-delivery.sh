@@ -11,7 +11,7 @@ export PATH="$work:$PATH"
 export FAKE_STORE="$work/store"
 
 # Some Xcode images include device-specific runtimes alongside general releases.
-phone="$(jq -erf .github/scripts/iphone.jq <<'RUNTIMES'
+selection="$(jq -erf .github/scripts/iphone.jq <<'RUNTIMES'
 {"devices":{
   "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19,1":[{"name":"iPhone 18 Pro","udid":"different-model"}],
   "com.apple.CoreSimulator.SimRuntime.iOS-26-9":[{"name":"iPhone 17","udid":"older"}],
@@ -20,7 +20,20 @@ phone="$(jq -erf .github/scripts/iphone.jq <<'RUNTIMES'
 }}
 RUNTIMES
 )"
-[[ "$phone" == selected ]]
+[[ "$selection" == $'selected\ttrue' ]]
+
+# A patched 27.2 simulator still needs the first launch. The fix ships with 27.3.
+for version in 26-5 27-0 27-2-1 27-3 28-0; do
+    case "$version" in
+        27-0|27-2-1) warm=true ;;
+        *) warm=false ;;
+    esac
+    selection="$(jq -erf .github/scripts/iphone.jq <<RUNTIME
+{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-$version":[{"name":"iPhone 17","udid":"phone"}]}}
+RUNTIME
+)"
+    [[ "$selection" == $'phone\t'"$warm" ]]
+done
 
 cat > "$work/asc" <<'FAKE'
 #!/bin/bash

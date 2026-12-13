@@ -146,10 +146,25 @@ jobs:
         timeout-minutes: 6
         shell: bash
         run: |
-          phone="$(xcrun simctl list devices available --json | jq -erf .github/scripts/iphone.jq)"
+          selection="$(xcrun simctl list devices available --json | jq -erf .github/scripts/iphone.jq)"
+          read -r phone warm <<< "$selection"
           echo "::add-mask::$phone"
           echo "TEST_PHONE=$phone" >> "$GITHUB_ENV"
+          echo "WARM_STOREKIT=$warm" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$phone" -b
+
+      # FB24651858. Load Donations.storekit in a separate process before asking for products.
+      # This test opens the sheet without buying anything. All twelve tests still run below.
+      - name: Prepare StoreKit on iOS 27.0 through 27.2
+        if: env.WARM_STOREKIT == 'true'
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          xcodebuild test-without-building -project Stagehand.xcodeproj -scheme Stagehand \
+            -destination "platform=iOS Simulator,id=$TEST_PHONE" -derivedDataPath DerivedData \
+            -parallel-testing-enabled NO -collect-test-diagnostics never \
+            -only-testing:StagehandUITests/SupportTests/testOpeningSupportUsStartsTheCountAgain \
+            2>&1 | Scripts/redact.sh
 
       - name: Test the session, branding and StoreKit on iPhone
         id: iphone
