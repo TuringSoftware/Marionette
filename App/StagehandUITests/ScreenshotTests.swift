@@ -452,7 +452,7 @@ final class ScreenshotTests: XCTestCase {
     func testEditorNewComputer() {
         capture("32-editor-new-computer") { app in
             app.buttons["computer-Studio Mac"].waitToExist()
-            app.buttons["add-computer"].waitToExist().tap()
+            app.buttons["add-computer"].firstMatch.waitToExist().tap()
             app.element("address").waitToExist()
         }
     }
@@ -617,7 +617,7 @@ final class ScreenshotTests: XCTestCase {
             if ProcessInfo.processInfo.environment["STAGEHAND_SCREENSHOT_FOLD"] == "1" {
                 // On the Duo the arrow should meet the side of the tip below its title.
                 let add = app.buttons["add-computer"].firstMatch.waitToExist()
-                XCTAssertLessThan(title.frame.midY, add.frame.midY)
+                XCTAssertLessThanOrEqual(title.frame.maxY, add.frame.midY)
             }
         }
     }
