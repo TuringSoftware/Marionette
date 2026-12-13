@@ -126,7 +126,7 @@ struct ControlStrip: View {
                 Spacer(minLength: 0)
                 inputModeButton
                 if session.acceptsInput {
-                    SessionPasteControl(session: session, tipArrowEdge: .top)
+                    SessionPasteControl(session: session)
                 }
                 groupDivider(spacing: gap)
                 if actions.inline.contains(.zoom) {
