@@ -235,11 +235,11 @@ swift run --package-path Tools/marionettectl marionettectl session <mac> --mode 
 swift run --package-path Tools/marionettectl marionettectl session <mac> --mode hp --loss 1 --seed 7   # seeded packet loss
 swift run --package-path Tools/marionettectl marionettectl session <mac> --backend vnc
 swift run --package-path Tools/marionettectl marionettectl session <mac> --ssh --files
-swift run --package-path Tools/marionettectl marionettectl proxy <mac> --output DIR
+swift run --package-path Tools/marionettectl marionettectl proxy <mac> [--address <address>] --output DIR
 ```
 
-`proxy` stands in for the Mac on `127.0.0.1:55900` and records, in plaintext, what Apple's Screen
-Sharing.app and the Mac say to each other: open `vnc://<user>:<password>@127.0.0.1:55900` and click
+`proxy` stands in for the Mac on `<address>:55900` and records, in plaintext, what Apple's Screen
+Sharing.app and the Mac say to each other: open `vnc://<user>:<password>@<address>:55900` and click
 Continue when Screen Sharing warns that it cannot verify the server.
 
 `session --script` plays input such as `"key:cmd+space; text:Terminal; key:return; wait:1500"`. Every

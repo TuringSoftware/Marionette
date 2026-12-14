@@ -18,10 +18,11 @@ import Foundation
 /// of each direction end to end, and `log.txt`, which says when each chunk arrived and where it
 /// starts in its file.
 func runProxy(_ arguments: Arguments) throws {
-    let listenPort = UInt16(arguments.option("listen") ?? "55900") ?? 55900
+    let listenAddress = arguments.option("address") ?? "127.0.0.1"
+    let listenPort = UInt16(arguments.option("port") ?? "55900") ?? 55900
     let root = URL(fileURLWithPath: arguments.option("output") ?? "proxy-capture")
-    let listener = try Socket.listen(port: listenPort)
-    print("waiting for viewers on 127.0.0.1:\(listenPort); captures go to \(root.path)")
+    let listener = try Socket.listen(listenAddress: listenAddress, listenPort: listenPort)
+    print("waiting for viewers on \(listenAddress):\(listenPort); captures go to \(root.path)")
     // Screen Sharing.app drops its first connection while it asks about a login it cannot verify,
     // then connects again; every connection gets a folder of its own.
     var number = 0
@@ -317,18 +318,18 @@ final class Socket: @unchecked Sendable {
         setsockopt(descriptor, IPPROTO_TCP, TCP_NODELAY, &on, socklen_t(MemoryLayout<Int32>.size))
     }
 
-    static func listen(port: UInt16) throws -> Socket {
+    static func listen(listenAddress: String, listenPort: UInt16) throws -> Socket {
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
         var on: Int32 = 1
         setsockopt(descriptor, SOL_SOCKET, SO_REUSEADDR, &on, socklen_t(MemoryLayout<Int32>.size))
         var address = sockaddr_in()
         address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = port.bigEndian
-        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        address.sin_port = listenPort.bigEndian
+        address.sin_addr.s_addr = inet_addr(listenAddress)
         let bound = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
-        guard bound == 0, Darwin.listen(descriptor, 1) == 0 else { throw Failure("cannot listen on \(port): \(String(cString: strerror(errno)))") }
+        guard bound == 0, Darwin.listen(descriptor, 1) == 0 else { throw Failure("cannot listen on \(listenAddress):\(listenPort): \(String(cString: strerror(errno)))") }
         return Socket(descriptor: descriptor)
     }
 
