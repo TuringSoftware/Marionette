@@ -43,7 +43,26 @@ public final class UDPDatagramChannel: DatagramChannel {
 
     /// Opens a socket to `host`, bound and connected as `options` ask.
     public static func open(host: String, options: DatagramOptions) throws -> UDPDatagramChannel {
+        guard isIPv4Literal(host) else { return try open(host: host, family: AF_UNSPEC, options: options) }
+        // On an IPv6-only network with NAT64, as many cellular ones are, `getaddrinfo` answers an
+        // IPv4 literal with an IPv6 address of that network's unless it is asked for IPv4. The stream
+        // to the same literal may have gone through a VPN, and the Mac sends its media to that.
+        do {
+            return try open(host: host, family: AF_INET, options: options)
+        } catch TransportError.unreachable {
+            // An IPv6-only network without a VPN has no route for IPv4: its NAT64 is the way.
+            return try open(host: host, family: AF_UNSPEC, options: options)
+        }
+    }
+
+    static func isIPv4Literal(_ host: String) -> Bool {
+        var address = in_addr()
+        return inet_pton(AF_INET, host, &address) == 1
+    }
+
+    private static func open(host: String, family: Int32, options: DatagramOptions) throws -> UDPDatagramChannel {
         var hints = addrinfo()
+        hints.ai_family = family
         hints.ai_socktype = SOCK_DGRAM
         hints.ai_protocol = IPPROTO_UDP
         hints.ai_flags = AI_NUMERICSERV

@@ -438,6 +438,13 @@ private final class CoalescingSOCKSProxy: Sendable {
         #expect(UDPDatagramChannel.meansSocketIsGone(code))
     }
 
+    @Test func onlyAnIPv4LiteralIsOpenedAsIPv4() {
+        #expect(UDPDatagramChannel.isIPv4Literal("192.0.2.10"))
+        for host in ["2001:db8::1", "fe80::1%en0", "::ffff:192.0.2.10", "mac.local", "192.0.2"] {
+            #expect(!UDPDatagramChannel.isIPv4Literal(host))
+        }
+    }
+
     @Test func theGrantedReceiveBufferIsReadBack() throws {
         let wanted = 8 << 20
         let asked = try UDPDatagramChannel.open(host: "127.0.0.1", options: DatagramOptions(remotePort: 9, receiveBufferSize: wanted))
