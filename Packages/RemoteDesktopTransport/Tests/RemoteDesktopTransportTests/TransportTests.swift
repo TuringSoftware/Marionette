@@ -438,6 +438,21 @@ private final class CoalescingSOCKSProxy: Sendable {
         #expect(UDPDatagramChannel.meansSocketIsGone(code))
     }
 
+    @Test func anIPv4LiteralAStreamReachedIsLookedUpAsIPv4Alone() {
+        let hints = UDPDatagramChannel.lookupHints(for: "192.0.2.10", literalAsIPv4: true)
+        #expect(hints.ai_family == AF_INET)
+        #expect(hints.ai_flags & AI_NUMERICHOST != 0)
+        let fallback = UDPDatagramChannel.lookupHints(for: "192.0.2.10", literalAsIPv4: false)
+        #expect(fallback.ai_family == AF_UNSPEC)
+    }
+
+    @Test(arguments: ["2001:db8::1", "fe80::1%en0", "mac.local"])
+    func otherHostsAreLookedUpInEitherFamily(host: String) {
+        let hints = UDPDatagramChannel.lookupHints(for: host, literalAsIPv4: true)
+        #expect(hints.ai_family == AF_UNSPEC)
+        #expect(hints.ai_flags & AI_NUMERICHOST == 0)
+    }
+
     @Test func theGrantedReceiveBufferIsReadBack() throws {
         let wanted = 8 << 20
         let asked = try UDPDatagramChannel.open(host: "127.0.0.1", options: DatagramOptions(remotePort: 9, receiveBufferSize: wanted))

@@ -42,11 +42,21 @@ public final class UDPDatagramChannel: DatagramChannel {
     }
 
     /// Opens a socket to `host`, bound and connected as `options` ask.
-    public static func open(host: String, options: DatagramOptions) throws -> UDPDatagramChannel {
-        var hints = addrinfo()
-        hints.ai_socktype = SOCK_DGRAM
-        hints.ai_protocol = IPPROTO_UDP
-        hints.ai_flags = AI_NUMERICSERV
+    ///
+    /// `literalAsIPv4`: `host` is the numeric address a stream reached, so an IPv4 literal is opened
+    /// as IPv4, the family the stream used (see ``lookupHints(for:literalAsIPv4:)``).
+    public static func open(host: String, options: DatagramOptions, literalAsIPv4: Bool = false) throws -> UDPDatagramChannel {
+        let hints = lookupHints(for: host, literalAsIPv4: literalAsIPv4)
+        do {
+            return try open(host: host, options: options, hints: hints)
+        } catch TransportError.unreachable(_) where hints.ai_family == AF_INET {
+            // No IPv4 route at all (an IPv6-only network and no VPN): the NAT64 address is the way.
+            return try open(host: host, options: options, hints: lookupHints(for: host, literalAsIPv4: false))
+        }
+    }
+
+    private static func open(host: String, options: DatagramOptions, hints: addrinfo) throws -> UDPDatagramChannel {
+        var hints = hints
         var results: UnsafeMutablePointer<addrinfo>?
         let lookup = getaddrinfo(host, String(options.remotePort), &hints, &results)
         guard lookup == 0, let first = results else {
@@ -65,6 +75,26 @@ public final class UDPDatagramChannel: DatagramChannel {
             }
         }
         throw lastError
+    }
+
+    /// The `getaddrinfo` hints for a datagram socket to `host`.
+    ///
+    /// With `literalAsIPv4`, an IPv4 literal is looked up as IPv4 alone. On an IPv6-only network with
+    /// NAT64 (a cellular network, often) `getaddrinfo` otherwise answers it with a synthesized IPv6
+    /// address, which leaves by that network instead of the route the stream took to the same
+    /// literal, such as a VPN's: the Mac sends its media to the stream's peer, so nothing would
+    /// arrive. Without it, the system's own lookup, synthesis included.
+    static func lookupHints(for host: String, literalAsIPv4: Bool) -> addrinfo {
+        var hints = addrinfo()
+        hints.ai_socktype = SOCK_DGRAM
+        hints.ai_protocol = IPPROTO_UDP
+        hints.ai_flags = AI_NUMERICSERV
+        var literal = in_addr()
+        if literalAsIPv4, inet_pton(AF_INET, host, &literal) == 1 {
+            hints.ai_family = AF_INET
+            hints.ai_flags |= AI_NUMERICHOST
+        }
+        return hints
     }
 
     private static func open(_ info: addrinfo, options: DatagramOptions) throws -> UDPDatagramChannel {
