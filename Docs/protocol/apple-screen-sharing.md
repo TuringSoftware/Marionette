@@ -583,6 +583,12 @@ HDR.
 - **Media goes to the address TCP reached.** By its `.local` name the VM was reached over IPv6
   link-local although it also had IPv4; UDP legs connected to that same scoped address worked.
   Resolving the name again for UDP could pick the other family.
+- **An IPv4 literal must stay IPv4 for UDP.** On an iPhone on an IPv6-only cellular network with
+  NAT64, reaching a Mac at its VPN address (Tailscale, `100.64.0.0/10`): TCP to the literal went
+  through the VPN, but `getaddrinfo` answered the same literal with a NAT64 address, so the media
+  sockets left by the cellular interface and no datagram arrived; High Performance fell back to
+  Standard after 3 s. Looked up as `AF_INET` with `AI_NUMERICHOST`, the media came through the VPN
+  and High Performance held *(observed on a device, both ways)*.
 - The viewer binds the same port numbers the Mac names. On Darwin, `SO_REUSEADDR` lets connected UDP
   sockets bind 5900–5902 again as long as their peers differ, so two sessions to two Macs can share
   the ports; only a second socket to the same Mac is refused. A Mac serves one High Performance

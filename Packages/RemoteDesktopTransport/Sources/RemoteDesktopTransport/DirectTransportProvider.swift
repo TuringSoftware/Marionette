@@ -52,7 +52,9 @@ public struct DirectTransportProvider: TransportProvider {
     /// IPv6 link-local, UDP over IPv4, say), and the Mac sends its media to the address its TCP
     /// peer is at, so nothing would arrive.
     public func openDatagramChannel(_ options: DatagramOptions) async throws -> any DatagramChannel {
-        let host = route.state.withLock { $0.usesProxy ? nil : $0.connectedPeer?.host } ?? peer.host
-        return try UDPDatagramChannel.open(host: host, options: options)
+        if let reached = route.state.withLock({ $0.usesProxy ? nil : $0.connectedPeer?.host }) {
+            return try UDPDatagramChannel.open(host: reached, options: options, literalAsIPv4: true)
+        }
+        return try UDPDatagramChannel.open(host: peer.host, options: options)
     }
 }
