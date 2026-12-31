@@ -44,9 +44,10 @@ jobs:
           xcodebuild -version
           echo "version=$(xcodebuild -version | tr -s ' \n' '--' | sed 's/-$//')" >> "$GITHUB_OUTPUT"
           echo "openssl=$(git rev-parse HEAD:ThirdParty/openssl)" >> "$GITHUB_OUTPUT"
+          echo "libtailscale=$(git rev-parse HEAD:ThirdParty/libtailscale)" >> "$GITHUB_OUTPUT"
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen and Go
+        run: brew install xcodegen go
 
       - name: Restore OpenSSL
         id: openssl
@@ -68,6 +69,27 @@ jobs:
             Packages/COpenSSL/OpenSSL.xcframework
             Packages/COpenSSL/OpenSSL.stamp
           key: ${{ steps.openssl.outputs.cache-primary-key }}
+
+      - name: Restore TailscaleKit
+        id: tailscale
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ThirdParty/TailscaleKit.xcframework
+            ThirdParty/TailscaleKit.stamp
+          key: tailscalekit-${{ steps.xcode.outputs.libtailscale }}-${{ hashFiles('ThirdParty/libtailscale-udp-relay.patch', 'Scripts/build-tailscale.sh') }}-${{ steps.xcode.outputs.version }}
+
+      - name: Build TailscaleKit
+        run: Scripts/build-tailscale.sh
+
+      - name: Save TailscaleKit
+        if: env.SAVE_CACHES == 'true' && steps.tailscale.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ThirdParty/TailscaleKit.xcframework
+            ThirdParty/TailscaleKit.stamp
+          key: ${{ steps.tailscale.outputs.cache-primary-key }}
 
       - name: Restore the compilation cache
         id: cas

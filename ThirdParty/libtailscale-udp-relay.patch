@@ -1,0 +1,545 @@
+diff --git a/swift/TailscaleKit/TailscaleKit.h b/swift/TailscaleKit/TailscaleKit.h
+index f2c1220..f86df83 100644
+--- a/swift/TailscaleKit/TailscaleKit.h
++++ b/swift/TailscaleKit/TailscaleKit.h
+@@ -198,6 +198,27 @@ extern int tailscale_loopback(tailscale sd, char* addr_out, size_t addrlen, char
+ // 	-1    - call tailscale_errmsg for details (*json_out is NULL)
+ extern int tailscale_status_json(tailscale sd, char** json_out);
+ 
++// tailscale_udp_relay_start starts a UDP relay between this node's
++// tailnet IP at tailnet_port and a random loopback UDP port
++// 127.0.0.1:Q, written to loopback_port_out. Datagrams the app sends
++// to Q are forwarded to remote_host:tailnet_port (remote_host is a
++// MagicDNS name or tailnet IP), and datagrams from that host to this
++// node's tailnet IP:tailnet_port are forwarded back to the app's
++// loopback source address, learned from its first datagram. One
++// relay per media leg; stop it with tailscale_udp_relay_stop. The
++// relay identifier is written to relay_out.
++//
++// Returns 0 on success, EBADF if sd is not a valid tailscale, or -1
++// on error, call tailscale_errmsg for details.
++extern int tailscale_udp_relay_start(tailscale sd, const char* remote_host, int tailnet_port, int* loopback_port_out, int* relay_out);
++
++// tailscale_udp_relay_stop stops a relay started by
++// tailscale_udp_relay_start. Relays are also stopped by
++// tailscale_close.
++//
++// Returns 0 on success, or EBADF if sd or relay is not valid.
++extern int tailscale_udp_relay_stop(tailscale sd, int relay);
++
+ // tailscale_errmsg writes the details of the last error to buf.
+ //
+ // After returning, buf is always NUL-terminated.
+diff --git a/swift/TailscaleKit/TailscaleNode.swift b/swift/TailscaleKit/TailscaleNode.swift
+index 39cbb94..b5d5571 100644
+--- a/swift/TailscaleKit/TailscaleNode.swift
++++ b/swift/TailscaleKit/TailscaleNode.swift
+@@ -309,3 +309,59 @@ extension String {
+ }
+ 
+ 
++
++extension TailscaleNode {
++
++    /// A UDP relay between this node's tailnet IP at a fixed port and
++    /// a loopback UDP port, for media addressed to the node itself.
++    public struct UDPRelay: Sendable {
++        public let id: Int32
++        /// Send datagrams to 127.0.0.1 at this port; they reach the
++        /// remote host from this node's tailnet IP and relay port,
++        /// and replies come back the same way.
++        public let loopbackPort: UInt16
++
++        public init(id: Int32, loopbackPort: UInt16) {
++            self.id = id
++            self.loopbackPort = loopbackPort
++        }
++    }
++
++    /// Starts a UDP relay for one media leg: the node listens on its
++    /// tailnet IP at `tailnetPort`, forwarding to and from
++    /// `remoteHost` (a MagicDNS name or tailnet IP) at the same port,
++    /// through the returned loopback port.
++    ///
++    /// @See tailscale_udp_relay_start in TailscaleKit.h
++    ///
++    /// @throws TailscaleError on failure
++    public func startUDPRelay(remoteHost: String, tailnetPort: UInt16) throws -> UDPRelay {
++        guard let tailscale else {
++            throw TailscaleError.badInterfaceHandle
++        }
++        var loopbackPort: Int32 = 0
++        var relayID: Int32 = 0
++        let res = remoteHost.withCString { host in
++            tailscale_udp_relay_start(tailscale, host, Int32(tailnetPort), &loopbackPort, &relayID)
++        }
++        guard res == 0 else {
++            throw TailscaleError.fromPosixErrCode(res, tailscale.getErrorMessage())
++        }
++        guard let port = UInt16(exactly: loopbackPort), port != 0 else {
++            tailscale_udp_relay_stop(tailscale, relayID)
++            throw TailscaleError.fromPosixErrCode(-1, "UDP relay returned loopback port \(loopbackPort)")
++        }
++        logger?.log("UDP relay \(relayID) started: \(remoteHost):\(tailnetPort) via 127.0.0.1:\(port)")
++        return UDPRelay(id: relayID, loopbackPort: port)
++    }
++
++    /// Stops a relay started by ``startUDPRelay(remoteHost:tailnetPort:)``.
++    /// Relays also stop when the node closes.
++    public func stopUDPRelay(_ relay: UDPRelay) {
++        guard let tailscale else { return }
++        let res = tailscale_udp_relay_stop(tailscale, relay.id)
++        if res != 0 {
++            logger?.log("stopUDPRelay \(relay.id) failed: \(tailscale.getErrorMessage())")
++        }
++    }
++}
+diff --git a/tailscale.c b/tailscale.c
+index 420d67e..bfcab82 100644
+--- a/tailscale.c
++++ b/tailscale.c
+@@ -26,6 +26,8 @@ extern int TsnetAccept(int ld, int* connOut);
+ extern int TsnetLoopback(int sd, char* addrOut, size_t addrLen, char* proxyOut, char* localOut);
+ extern int TsnetStatusJSON(int sd, char** jsonOut);
+ extern int TsnetEnableFunnelToLocalhostPlaintextHttp1(int sd, int localhostPort);
++extern int TsnetUDPRelayStart(int sd, char* remoteHost, int tailnetPort, int* loopbackPortOut, int* relayOut);
++extern int TsnetUDPRelayStop(int sd, int relay);
+ 
+ tailscale tailscale_new() {
+ 	return TsnetNewServer();
+@@ -97,3 +99,11 @@ int tailscale_errmsg(tailscale sd, char* buf, size_t buflen) {
+ int tailscale_enable_funnel_to_localhost_plaintext_http1(tailscale sd, int localhostPort) {
+ 	return TsnetEnableFunnelToLocalhostPlaintextHttp1(sd, localhostPort);
+ }
++
++int tailscale_udp_relay_start(tailscale sd, const char* remote_host, int tailnet_port, int* loopback_port_out, int* relay_out) {
++	return TsnetUDPRelayStart(sd, (char*)remote_host, tailnet_port, loopback_port_out, relay_out);
++}
++
++int tailscale_udp_relay_stop(tailscale sd, int relay) {
++	return TsnetUDPRelayStop(sd, relay);
++}
+diff --git a/tailscale.go b/tailscale.go
+index 33e8d0c..6920b78 100644
+--- a/tailscale.go
++++ b/tailscale.go
+@@ -14,6 +14,7 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"net"
++	"net/netip"
+ 	"os"
+ 	"regexp"
+ 	"strconv"
+@@ -152,6 +153,8 @@ func TsnetClose(sd C.int) C.int {
+ 		return C.EBADF
+ 	}
+ 
++	stopRelaysForServer(int(sd))
++
+ 	// TODO: cancel Up
+ 	// TODO: close related listeners / conns.
+ 	if !s.started {
+@@ -725,3 +728,213 @@ func TsnetEnableFunnelToLocalhostPlaintextHttp1(sd C.int, localhostPort C.int) C
+ 
+ 	return 0
+ }
++
++// UDP relay: forwards datagrams between the tailnet (this node's
++// Tailscale IP at a fixed port) and a loopback UDP socket, so an app
++// whose TCP goes through the loopback SOCKS5 proxy can still receive
++// UDP media addressed to the node's tailnet IP and port. One relay
++// per media leg; the loopback side learns the app's source address
++// from its first datagram (the viewer's first report), and datagrams
++// from the tailnet that arrive before that are queued briefly.
++
++const relayQueueMax = 64
++const relayBufSize = 65535
++
++type udpRelay struct {
++	id       int
++	sd       int
++	tsConn   net.PacketConn
++	lbConn   net.PacketConn
++	macIP    netip.Addr
++	tailAddr *net.UDPAddr
++
++	mu     sync.Mutex
++	lbPeer net.Addr
++	queue  [][]byte
++
++	closed   chan struct{}
++	stopOnce sync.Once
++	wg       sync.WaitGroup
++}
++
++var udpRelays struct {
++	mu   sync.Mutex
++	next int
++	m    map[int]*udpRelay
++}
++
++func (r *udpRelay) stop() {
++	r.stopOnce.Do(func() {
++		close(r.closed)
++		r.lbConn.Close()
++		r.tsConn.Close()
++	})
++	r.wg.Wait()
++}
++
++func stopRelaysForServer(sd int) {
++	udpRelays.mu.Lock()
++	var toStop []*udpRelay
++	for id, r := range udpRelays.m {
++		if r.sd == sd {
++			toStop = append(toStop, r)
++			delete(udpRelays.m, id)
++		}
++	}
++	udpRelays.mu.Unlock()
++	for _, r := range toStop {
++		r.stop()
++	}
++}
++
++// relayReadErr reports whether a forwarding loop should carry on
++// after a read error: only transient errors, and never once closed.
++func (r *udpRelay) relayReadErr(err error) bool {
++	select {
++	case <-r.closed:
++		return false
++	default:
++	}
++	if ne, ok := err.(net.Error); ok && ne.Temporary() {
++		time.Sleep(10 * time.Millisecond)
++		return true
++	}
++	return false
++}
++
++func (r *udpRelay) forwardLbToTs() {
++	defer r.wg.Done()
++	buf := make([]byte, relayBufSize)
++	for {
++		n, addr, err := r.lbConn.ReadFrom(buf)
++		if err != nil {
++			if r.relayReadErr(err) {
++				continue
++			}
++			return
++		}
++		r.mu.Lock()
++		r.lbPeer = addr
++		flush := r.queue
++		r.queue = nil
++		// Queued tailnet datagrams go to the app now that its loopback
++		// address is known, before this datagram's reply can overtake
++		// them. Loopback writes do not block meaningfully.
++		for _, pkt := range flush {
++			r.lbConn.WriteTo(pkt, addr)
++		}
++		r.mu.Unlock()
++		r.tsConn.WriteTo(buf[:n], r.tailAddr)
++	}
++}
++
++func (r *udpRelay) forwardTsToLb() {
++	defer r.wg.Done()
++	buf := make([]byte, relayBufSize)
++	for {
++		n, addr, err := r.tsConn.ReadFrom(buf)
++		if err != nil {
++			if r.relayReadErr(err) {
++				continue
++			}
++			return
++		}
++		// Only the peer the relay was opened for may send media in.
++		ap, err := netip.ParseAddrPort(addr.String())
++		if err != nil || ap.Addr().Unmap() != r.macIP {
++			continue
++		}
++		r.mu.Lock()
++		peer := r.lbPeer
++		if peer == nil {
++			if len(r.queue) >= relayQueueMax {
++				r.queue = r.queue[1:]
++			}
++			pkt := make([]byte, n)
++			copy(pkt, buf[:n])
++			r.queue = append(r.queue, pkt)
++			r.mu.Unlock()
++			continue
++		}
++		r.mu.Unlock()
++		r.lbConn.WriteTo(buf[:n], peer)
++	}
++}
++
++//export TsnetUDPRelayStart
++func TsnetUDPRelayStart(sd C.int, remoteHost *C.char, tailnetPort C.int, loopbackPortOut *C.int, relayOut *C.int) C.int {
++	s := getServer(sd)
++	if s == nil {
++		return C.EBADF
++	}
++	port := int(tailnetPort)
++	if port < 1 || port > 65535 {
++		return s.recErr(fmt.Errorf("libtailscale: invalid UDP relay port %d", port))
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
++	defer cancel()
++	ips, err := s.s.LookupIP(ctx, "ip4", C.GoString(remoteHost))
++	if err != nil {
++		return s.recErr(err)
++	}
++	if len(ips) == 0 {
++		return s.recErr(fmt.Errorf("libtailscale: no IPv4 address for %q", C.GoString(remoteHost)))
++	}
++	macIP := ips[0].Unmap()
++	ip4, _ := s.s.TailscaleIPs()
++	if !ip4.IsValid() {
++		return s.recErr(fmt.Errorf("libtailscale: node has no Tailscale IPv4 address yet"))
++	}
++	tsConn, err := s.s.ListenPacket("udp4", net.JoinHostPort(ip4.String(), strconv.Itoa(port)))
++	if err != nil {
++		return s.recErr(err)
++	}
++	s.started = true
++	lbConn, err := net.ListenPacket("udp4", "127.0.0.1:0")
++	if err != nil {
++		tsConn.Close()
++		return s.recErr(err)
++	}
++	r := &udpRelay{
++		sd:       int(sd),
++		tsConn:   tsConn,
++		lbConn:   lbConn,
++		macIP:    macIP,
++		tailAddr: &net.UDPAddr{IP: net.IP(macIP.AsSlice()), Port: port},
++		closed:   make(chan struct{}),
++	}
++	udpRelays.mu.Lock()
++	if udpRelays.m == nil {
++		udpRelays.m = map[int]*udpRelay{}
++	}
++	udpRelays.next++
++	r.id = udpRelays.next
++	udpRelays.m[r.id] = r
++	udpRelays.mu.Unlock()
++	r.wg.Add(2)
++	go r.forwardLbToTs()
++	go r.forwardTsToLb()
++	*loopbackPortOut = C.int(lbConn.LocalAddr().(*net.UDPAddr).Port)
++	*relayOut = C.int(r.id)
++	return 0
++}
++
++//export TsnetUDPRelayStop
++func TsnetUDPRelayStop(sd C.int, relay C.int) C.int {
++	if getServer(sd) == nil {
++		return C.EBADF
++	}
++	udpRelays.mu.Lock()
++	r, ok := udpRelays.m[int(relay)]
++	if ok && r.sd == int(sd) {
++		delete(udpRelays.m, int(relay))
++	} else {
++		ok = false
++	}
++	udpRelays.mu.Unlock()
++	if !ok {
++		return C.EBADF
++	}
++	r.stop()
++	return 0
++}
+diff --git a/tailscale.h b/tailscale.h
+index 19bc04d..1ce9a50 100644
+--- a/tailscale.h
++++ b/tailscale.h
+@@ -208,6 +208,27 @@ extern int tailscale_status_json(tailscale sd, char** json_out);
+ // 	-1    - other error, call tailscale_errmsg for details
+ extern int tailscale_enable_funnel_to_localhost_plaintext_http1(tailscale sd, int localhostPort);
+ 
++// tailscale_udp_relay_start starts a UDP relay between this node's
++// tailnet IP at tailnet_port and a random loopback UDP port
++// 127.0.0.1:Q, written to loopback_port_out. Datagrams the app sends
++// to Q are forwarded to remote_host:tailnet_port (remote_host is a
++// MagicDNS name or tailnet IP), and datagrams from that host to this
++// node's tailnet IP:tailnet_port are forwarded back to the app's
++// loopback source address, learned from its first datagram. One
++// relay per media leg; stop it with tailscale_udp_relay_stop. The
++// relay identifier is written to relay_out.
++//
++// Returns 0 on success, EBADF if sd is not a valid tailscale, or -1
++// on error, call tailscale_errmsg for details.
++extern int tailscale_udp_relay_start(tailscale sd, const char* remote_host, int tailnet_port, int* loopback_port_out, int* relay_out);
++
++// tailscale_udp_relay_stop stops a relay started by
++// tailscale_udp_relay_start. Relays are also stopped by
++// tailscale_close.
++//
++// Returns 0 on success, or EBADF if sd or relay is not valid.
++extern int tailscale_udp_relay_stop(tailscale sd, int relay);
++
+ // tailscale_errmsg writes the details of the last error to buf.
+ // 
+ // After returning, buf is always NUL-terminated.
+diff --git a/udp_relay_test.go b/udp_relay_test.go
+new file mode 100644
+index 0000000..00f0bc1
+--- /dev/null
++++ b/udp_relay_test.go
+@@ -0,0 +1,151 @@
++// Copyright (c) Tailscale Inc & AUTHORS
++// SPDX-License-Identifier: BSD-3-Clause
++
++package main
++
++import (
++	"net"
++	"net/netip"
++	"testing"
++	"time"
++)
++
++// TestUDPRelayForwarding exercises the relay with loopback sockets
++// standing in for the tailnet side: queueing before the app's first
++// datagram, source filtering, both directions, and stop.
++func TestUDPRelayForwarding(t *testing.T) {
++	tsConn, err := net.ListenPacket("udp4", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	lbConn, err := net.ListenPacket("udp4", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	mac, err := net.ListenPacket("udp4", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer mac.Close()
++	app, err := net.ListenPacket("udp4", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer app.Close()
++
++	r := &udpRelay{
++		tsConn:   tsConn,
++		lbConn:   lbConn,
++		macIP:    netip.MustParseAddr("127.0.0.1"),
++		tailAddr: mac.LocalAddr().(*net.UDPAddr),
++		closed:   make(chan struct{}),
++	}
++	r.wg.Add(2)
++	go r.forwardLbToTs()
++	go r.forwardTsToLb()
++	defer r.stop()
++
++	tsAddr := tsConn.LocalAddr()
++	lbAddr := lbConn.LocalAddr()
++
++	// Media from the Mac before the app's first report is queued.
++	if _, err := mac.WriteTo([]byte("frame-1"), tsAddr); err != nil {
++		t.Fatal(err)
++	}
++	if _, err := mac.WriteTo([]byte("frame-2"), tsAddr); err != nil {
++		t.Fatal(err)
++	}
++	// A datagram from another host must not reach the app. (Same
++	// loopback IP here, so use a relay whose macIP differs below.)
++	time.Sleep(100 * time.Millisecond)
++
++	// The app's first report opens the way: it reaches the Mac, and
++	// the queued frames flush to the app in order.
++	if _, err := app.WriteTo([]byte("report"), lbAddr); err != nil {
++		t.Fatal(err)
++	}
++	if got := readPacket(t, mac); got != "report" {
++		t.Fatalf("mac got %q, want report", got)
++	}
++	if got := readPacket(t, app); got != "frame-1" {
++		t.Fatalf("app got %q, want frame-1", got)
++	}
++	if got := readPacket(t, app); got != "frame-2" {
++		t.Fatalf("app got %q, want frame-2", got)
++	}
++
++	// Steady state both ways.
++	if _, err := mac.WriteTo([]byte("frame-3"), tsAddr); err != nil {
++		t.Fatal(err)
++	}
++	if got := readPacket(t, app); got != "frame-3" {
++		t.Fatalf("app got %q, want frame-3", got)
++	}
++	if _, err := app.WriteTo([]byte("report-2"), lbAddr); err != nil {
++		t.Fatal(err)
++	}
++	if got := readPacket(t, mac); got != "report-2" {
++		t.Fatalf("mac got %q, want report-2", got)
++	}
++
++	// Stop ends both loops and is idempotent.
++	r.stop()
++	r.stop()
++}
++
++func TestUDPRelaySourceFilter(t *testing.T) {
++	tsConn, err := net.ListenPacket("udp4", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	lbConn, err := net.ListenPacket("udp4", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	stranger, err := net.ListenPacket("udp4", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer stranger.Close()
++	app, err := net.ListenPacket("udp4", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer app.Close()
++
++	r := &udpRelay{
++		tsConn:   tsConn,
++		lbConn:   lbConn,
++		macIP:    netip.MustParseAddr("100.64.0.9"), // not the stranger
++		tailAddr: &net.UDPAddr{IP: net.ParseIP("100.64.0.9"), Port: 54321},
++		closed:   make(chan struct{}),
++	}
++	r.wg.Add(2)
++	go r.forwardLbToTs()
++	go r.forwardTsToLb()
++	defer r.stop()
++
++	if _, err := app.WriteTo([]byte("report"), lbConn.LocalAddr()); err != nil {
++		t.Fatal(err)
++	}
++	time.Sleep(100 * time.Millisecond)
++	if _, err := stranger.WriteTo([]byte("junk"), tsConn.LocalAddr()); err != nil {
++		t.Fatal(err)
++	}
++	app.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
++	buf := make([]byte, 64)
++	if n, _, err := app.ReadFrom(buf); err == nil {
++		t.Fatalf("app received %q from a stranger", buf[:n])
++	}
++}
++
++func readPacket(t *testing.T, c net.PacketConn) string {
++	t.Helper()
++	c.SetReadDeadline(time.Now().Add(2 * time.Second))
++	buf := make([]byte, 65535)
++	n, _, err := c.ReadFrom(buf)
++	if err != nil {
++		t.Fatalf("read: %v", err)
++	}
++	return string(buf[:n])
++}

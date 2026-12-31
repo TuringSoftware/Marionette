@@ -73,11 +73,30 @@ enum SOCKS5 {
 
     static let methodRequest = Data([0x05, 0x01, 0x00])
 
+    /// Offers only username/password (RFC 1929), for the embedded Tailscale proxy, whose loopback
+    /// listener requires that login: offering no-auth as well lets it pick a method it then refuses
+    /// the CONNECT under.
+    static let authenticatedMethodRequest = Data([0x05, 0x01, 0x02])
+
+    static func credentialRequest(username: String, password: String) -> Data {
+        var request: [UInt8] = [0x01]
+        let user = Array(username.utf8.prefix(255))
+        let pass = Array(password.utf8.prefix(255))
+        request.append(UInt8(user.count)); request += user
+        request.append(UInt8(pass.count)); request += pass
+        return Data(request)
+    }
+
+    static func selectedMethod(_ reply: Data) throws(Failure) -> UInt8 {
+        try checkMethodSelection(reply)
+        return [UInt8](reply)[1]
+    }
+
     static func checkMethodSelection(_ reply: Data) throws(Failure) {
         let bytes = [UInt8](reply)
         guard bytes.count == 2, bytes[0] == 0x05 else { throw .malformed("method selection \(hex(bytes))") }
         switch bytes[1] {
-        case 0x00: return
+        case 0x00, 0x02: return
         case 0xFF: throw .authenticationRequired
         default: throw .malformed("a method it was not offered (\(bytes[1]))")
         }

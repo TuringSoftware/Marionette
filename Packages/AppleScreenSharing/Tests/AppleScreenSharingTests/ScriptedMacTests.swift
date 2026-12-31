@@ -332,6 +332,23 @@ private func expected(width: Int, height: Int, generation: (Int, Int) -> Int = {
         await connection.close()
     }
 
+    /// Through a relay that forwards in its own chunks, the type byte goes
+    /// alone and message 1 follows after a pause: the Mac then expects the
+    /// repeated type and reads the message whole.
+    @Test func aRelayedSRPLoginSendsTheTypeApartFromMessageOne() async throws {
+        var options = Self.offersSRP
+        options.loopsOnAMisreadFirstMessage = true
+        let transport = ScriptedMacTransport(options: options)
+        var configuration = ARDConnection.Configuration()
+        configuration.splitsSRPFirstMessage = true
+        let connection = ARDConnection(stream: try await transport.openStream(port: 5900),
+                                       configuration: configuration)
+        _ = try await connection.logIn(username: "tester", password: "s3cret")
+        #expect(!transport.latest.record.withLock { $0.misreadFirstMessage })
+        #expect(transport.latest.record.withLock { $0.srpLogins.map(\.proofAccepted) } == [true])
+        await connection.close()
+    }
+
     /// The Mac modelled above misreads what a Mac misreads, so the test before this one means
     /// something: the type byte alone followed by message 1 is read either way they arrive.
     @Test(arguments: [true, false])

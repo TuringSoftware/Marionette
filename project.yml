@@ -31,6 +31,8 @@ packages:
     path: Packages/RemoteDesktopInteraction
   RemoteDesktopMedia:
     path: Packages/RemoteDesktopMedia
+  RemoteDesktopTransport:
+    path: Packages/RemoteDesktopTransport
 targets:
   Marionette:
     type: application
@@ -46,6 +48,9 @@ targets:
       - package: RemoteDesktopInteraction
       - package: RemoteDesktopMedia
         product: RemoteDesktopRender
+      - package: RemoteDesktopTransport
+      - framework: ThirdParty/TailscaleKit.xcframework
+        embed: true
     info:
       path: App/Marionette/Info.plist
       properties:

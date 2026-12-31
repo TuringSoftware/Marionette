@@ -6,6 +6,7 @@ import RemoteDesktopCore
 import AppleScreenSharing
 import VNCBackend
 import RemoteDesktopSimulated
+import RemoteDesktopTransport
 import SwiftData
 
 /// How the two panes of a session are laid out when a test stands in for the hinge.
@@ -222,7 +223,13 @@ public final class AppEnvironment {
         demo.playsTone = false
         registry.register(SimulatedBackend(scenario: demo))
         var apple = AppleScreenSharingBackend()
-        if printsTrace { apple.diagnostics = { print("marionette: " + $0) } }
+        // Handshake steps go to the same diagnostic sink as the dial log, so
+        // the copyable log shows where a connection stopped; the trace flag
+        // also prints them for a device console.
+        apple.diagnostics = { line in
+            TCPByteStream.diagnose(line)
+            if printsTrace { print("marionette: " + line) }
+        }
         registry.register(apple)
         registry.register(VNCBackend())
         return registry

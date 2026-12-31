@@ -145,6 +145,16 @@ TCP holds the later one behind; and through an SSH tunnel, whose server may pass
 write. Screen Sharing.app asks for the password between the two, so a Mac rarely sees them together
 from it. Types 30 and 2 are not affected: the Mac speaks first after them.
 
+Through a relay that forwards in its own chunks (a SOCKS proxy, the embedded Tailscale node's
+included), one write is not one read: the combined write can arrive split after the type byte
+or inside message 1, and either split is misread as above, so the login dies after the banner
+with no challenge (verified against a real Mac through the embedded node's proxy: combined
+write split by the relay, no challenge; type byte alone, a pause, then the whole message with
+its repeated type, challenge at once). A relayed login therefore sends the type byte alone,
+waits for it to be handed to the transport, pauses 150 ms so the relay delivers it on its own,
+then sends message 1 whole. A direct login keeps the one write and pays no pause. A server
+that is not a Mac (wayshare) wants no repeated type in either arrangement.
+
 An SRP login costs about 0.9 s from connect to "preparing displays" in optimised code (PBKDF2 with
 156,250 rounds and three 4096-bit exponentiations).
 

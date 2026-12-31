@@ -17,6 +17,13 @@ public final class TCPByteStream: ByteStream {
     public let connectedPeer: Endpoint?
     /// Whether a proxy carries the connection. The far end then cannot send datagrams back.
     public let usesProxy: Bool
+    /// Whether that proxy is the app's embedded Tailscale node, whose UDP
+    /// relay can carry datagrams back after all (see ``EmbeddedDatagramRelay``).
+    public let viaEmbeddedProxy: Bool
+
+    public var supportsDatagramRelay: Bool {
+        viaEmbeddedProxy && EmbeddedDatagramRelay.isAvailable
+    }
 
     /// Waits before each new attempt when the first finds no usable path: the first packet to an
     /// on-demand VPN (Tailscale, say) wakes the tunnel before any route through it exists.
@@ -35,11 +42,19 @@ public final class TCPByteStream: ByteStream {
         connection.currentPath.map { $0.isExpensive || $0.usesInterfaceType(.cellular) }
     }
 
-    private init(connection: NWConnection, queue: DispatchQueue, connectedPeer: Endpoint?, usesProxy: Bool) {
+    /// Bytes that arrived with the SOCKS reply (a server that speaks first, RFB, sends its
+    /// banner in the same segment); served to the first reads before the connection is asked.
+    private let inbound = Mutex(Data())
+    private let loggedFirstRead = Mutex(false)
+    private let loggedFirstWrite = Mutex(false)
+
+    private init(connection: NWConnection, queue: DispatchQueue, connectedPeer: Endpoint?, usesProxy: Bool, viaEmbeddedProxy: Bool = false, leftover: Data = Data()) {
         self.connection = connection
         self.queue = queue
         self.connectedPeer = connectedPeer
         self.usesProxy = usesProxy
+        self.viaEmbeddedProxy = viaEmbeddedProxy
+        inbound.withLock { $0 = leftover }
     }
 
     deinit {
@@ -59,11 +74,104 @@ public final class TCPByteStream: ByteStream {
     /// (see ``SystemSOCKSProxy``). The 30 s default covers waking a sleeping Mac with "Wake for
     /// network access": it accepts only once fully awake, 9–11 s after the first attempt (measured,
     /// macOS 15.6); rootshell allows 3 × 10 s.
-    public static func connect(to endpoint: Endpoint, timeout: Duration = .seconds(30)) async throws -> TCPByteStream {
-        try await connect(to: endpoint, timeout: timeout, socksProxy: SystemSOCKSProxy.endpoint(forHost: endpoint.host, port: endpoint.port))
+    /// An embedded proxy (Tailscale) the app supplies for tailnet destinations.
+    public struct EmbeddedProxy: Sendable {
+        public let endpoint: Endpoint
+        public let username: String
+        public let password: String
+        public init(endpoint: Endpoint, username: String, password: String) {
+            self.endpoint = endpoint; self.username = username; self.password = password
+        }
     }
 
-    static func connect(to endpoint: Endpoint, timeout: Duration, socksProxy: Endpoint?) async throws -> TCPByteStream {
+    /// What the app's embedded Tailscale node can offer a tailnet dial right
+    /// now: its proxy when the node is running, else why not, for the error
+    /// the person sees. The lookup may wait for the node to finish starting.
+    public struct EmbeddedProxyLookup: Sendable {
+        public let proxy: EmbeddedProxy?
+        public let detail: String
+        /// The embedded node is off by choice: dial directly, so a system
+        /// Tailscale VPN (or any other route) keeps working as it did
+        /// before the embedded node existed.
+        public let dialDirectly: Bool
+        public init(proxy: EmbeddedProxy?, detail: String, dialDirectly: Bool = false) {
+            self.proxy = proxy; self.detail = detail; self.dialDirectly = dialDirectly
+        }
+    }
+
+    /// Set by the app at launch. Asked only for tailnet addresses
+    /// (100.64.0.0/10, fd7a:115c:a1e0::/48, *.ts.net).
+    public static let embeddedProxyProvider = Mutex<(@Sendable () async -> EmbeddedProxyLookup)?>(nil)
+
+    /// Receives one line per dial step (target, proxy, SOCKS negotiation, outcome) for the app's
+    /// copyable diagnostic log. Set by the app at launch; credentials are never included.
+    public static let diagnosticSink = Mutex<(@Sendable (String) -> Void)?>(nil)
+
+    public static func diagnose(_ line: String) {
+        diagnosticSink.withLock { $0 }?(line)
+    }
+
+    public static func isTailnetHost(_ host: String) -> Bool {
+        var h = host.lowercased()
+        if h.hasSuffix(".") { h.removeLast() }
+        if h.hasSuffix(".ts.net") { return true }
+        if h.hasPrefix("fd7a:115c:a1e0:") {
+            return h.dropFirst("fd7a:115c:a1e0:".count).allSatisfy { $0.isHexDigit || $0 == ":" }
+        }
+        let parts = h.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return false }
+        let octets = parts.map { part -> Int? in
+            guard !part.isEmpty, part.count <= 3, part.allSatisfy(\.isNumber),
+                  !(part.count > 1 && part.first == "0") else { return nil }
+            return Int(part)
+        }
+        guard let first = octets[0], let second = octets[1],
+              let third = octets[2], let fourth = octets[3],
+              (0...255).contains(third), (0...255).contains(fourth) else { return false }
+        return first == 100 && (64...127).contains(second)
+    }
+
+    public static func connect(to endpoint: Endpoint, timeout: Duration = .seconds(30)) async throws -> TCPByteStream {
+        diagnose("dial \(endpoint) tailnet=\(isTailnetHost(endpoint.host)) timeout=\(timeout)")
+        if isTailnetHost(endpoint.host), let provider = embeddedProxyProvider.withLock({ $0 }) {
+            // With the embedded node on, a tailnet address answers through
+            // it; dialling directly while it is not ready fails as if the
+            // computer were asleep, so say what is wrong. With it off, the
+            // lookup says to dial directly and a system VPN keeps working.
+            // A node that has just (re)started reports Running before any
+            // peer path exists, and the first dial through it fails; retry
+            // with a fresh lookup until the path settles, instead of making
+            // the person pull to refresh and tap again.
+            let deadline = ContinuousClock.now + min(timeout, .seconds(20))
+            while true {
+                let lookup = await provider()
+                diagnose("embedded proxy lookup: \(lookup.detail)\(lookup.proxy.map { " proxy=\($0.endpoint)" } ?? "")")
+                if lookup.dialDirectly { break }
+                guard let proxy = lookup.proxy else {
+                    throw TransportError.unreachable(detail: "embedded Tailscale is not ready: \(lookup.detail)")
+                }
+                do {
+                    let remaining = deadline - ContinuousClock.now
+                    let stream = try await connect(to: endpoint, timeout: max(remaining, .seconds(1)), socksProxy: proxy.endpoint, credential: (proxy.username, proxy.password))
+                    diagnose("dial \(endpoint) via embedded proxy OK")
+                    return stream
+                } catch let error as TransportError {
+                    diagnose("dial \(endpoint) via embedded proxy FAILED: \(error.explanation)")
+                    // Only a path that may still be settling is retried; a
+                    // refusal or a bad address will not change by waiting,
+                    // and repeated dials can throttle screensharingd.
+                    let retryable = switch error { case .unreachable, .timedOut: true; default: false }
+                    guard retryable, ContinuousClock.now + .seconds(2) < deadline, !Task.isCancelled else {
+                        throw TransportError.unreachable(detail: "via embedded Tailscale proxy \(proxy.endpoint) to \(endpoint): \(error.explanation)")
+                    }
+                    try await Task.sleep(for: .seconds(1))
+                }
+            }
+        }
+        return try await connect(to: endpoint, timeout: timeout, socksProxy: SystemSOCKSProxy.endpoint(forHost: endpoint.host, port: endpoint.port))
+    }
+
+    static func connect(to endpoint: Endpoint, timeout: Duration, socksProxy: Endpoint?, credential: (String, String)? = nil) async throws -> TCPByteStream {
         guard NWEndpoint.Port(rawValue: endpoint.port) != nil else {
             throw TransportError.unreachable(detail: String(localized: "invalid port \(endpoint.port)", bundle: #bundle))
         }
@@ -71,11 +179,17 @@ public final class TCPByteStream: ByteStream {
         if let socksProxy {
             let (connection, queue) = try await dial(socksProxy, bypassingProxies: true, deadline: deadline)
             do {
-                try await negotiateSOCKS5(on: connection, queue: queue, to: endpoint, deadline: deadline)
+                let leftover = try await negotiateSOCKS5(on: connection, queue: queue, to: endpoint, deadline: deadline, credential: credential)
                 transportLog.info("TCP to \(endpoint, privacy: .private) through the SOCKS proxy \(socksProxy, privacy: .private)")
-                return TCPByteStream(connection: connection, queue: queue, connectedPeer: nil, usesProxy: true)
+                return TCPByteStream(connection: connection, queue: queue, connectedPeer: nil, usesProxy: true, viaEmbeddedProxy: credential != nil, leftover: leftover)
             } catch SOCKS5.Failure.authenticationRequired {
                 connection.cancel()
+                // The embedded proxy's credential is ours: if it is refused,
+                // dialling the tailnet address directly can only fail (or
+                // worse, reach something else), so report it instead. The
+                // system-proxy fallback below is for a proxy whose login
+                // only the system holds.
+                if credential != nil { throw SOCKS5.Failure.authenticationRequired.transportError }
                 transportLog.info("the SOCKS proxy \(socksProxy, privacy: .private) wants a login; the system connects instead")
             } catch {
                 connection.cancel()
@@ -160,7 +274,10 @@ public final class TCPByteStream: ByteStream {
 
     /// Asks the proxy to connect to `endpoint`, reading exactly its reply so that whatever the
     /// server sent behind it stays in the connection for the caller.
-    private static func negotiateSOCKS5(on connection: NWConnection, queue: DispatchQueue, to endpoint: Endpoint, deadline: ContinuousClock.Instant) async throws {
+    /// Returns whatever arrived behind the CONNECT reply: reading the reply in small exact
+    /// pieces can lose a server-speaks-first banner (RFB) that shared its segment, so the
+    /// negotiation reads in large chunks and hands the remainder to the stream.
+    private static func negotiateSOCKS5(on connection: NWConnection, queue: DispatchQueue, to endpoint: Endpoint, deadline: ContinuousClock.Instant, credential: (String, String)? = nil) async throws -> Data {
         let expired = Mutex(false)
         let finished = Mutex(false)
         queue.asyncAfter(deadline: .now() + dispatchInterval(deadline - .now)) {
@@ -170,17 +287,33 @@ public final class TCPByteStream: ByteStream {
         }
         defer { finished.withLock { $0 = true } }
         do {
-            try await withTaskCancellationHandler {
-                try await send(SOCKS5.methodRequest, on: connection)
-                try SOCKS5.checkMethodSelection(try await receive(exactly: 2, on: connection))
-                try await send(try SOCKS5.connectRequest(host: endpoint.host, port: endpoint.port), on: connection)
-                switch try SOCKS5.boundAddress(afterReplyHeader: try await receive(exactly: 4, on: connection)) {
-                case .fixed(let count):
-                    _ = try await receive(exactly: count, on: connection)
-                case .domain:
-                    let length = try await receive(exactly: 1, on: connection)
-                    _ = try await receive(exactly: Int(length[length.startIndex]) + 2, on: connection)
+            return try await withTaskCancellationHandler {
+                let reader = NegotiationReader(connection: connection)
+                diagnose("SOCKS5 to proxy for \(endpoint): greeting auth=\(credential != nil)")
+                try await send(credential == nil ? SOCKS5.methodRequest : SOCKS5.authenticatedMethodRequest, on: connection)
+                let method = try SOCKS5.selectedMethod(try await reader.take(2))
+                diagnose("SOCKS5 method selected: \(method)")
+                if method == 0x02 {
+                    guard let credential else { throw SOCKS5.Failure.authenticationRequired }
+                    try await send(SOCKS5.credentialRequest(username: credential.0, password: credential.1), on: connection)
+                    let reply = try await reader.take(2)
+                    diagnose("SOCKS5 auth reply status: \([UInt8](reply)[1])")
+                    guard [UInt8](reply)[1] == 0x00 else { throw SOCKS5.Failure.authenticationRequired }
                 }
+                diagnose("SOCKS5 CONNECT \(endpoint.host):\(endpoint.port) (name sent to proxy for resolution)")
+                try await send(try SOCKS5.connectRequest(host: endpoint.host, port: endpoint.port), on: connection)
+                let replyHeader = try await reader.take(4)
+                diagnose("SOCKS5 CONNECT reply: \([UInt8](replyHeader).map { String(format: "%02x", $0) }.joined(separator: " "))")
+                switch try SOCKS5.boundAddress(afterReplyHeader: replyHeader) {
+                case .fixed(let count):
+                    _ = try await reader.take(count)
+                case .domain:
+                    let length = try await reader.take(1)
+                    _ = try await reader.take(Int(length[length.startIndex]) + 2)
+                }
+                let leftover = reader.leftover
+                diagnose("SOCKS5 negotiation done, \(leftover.count) byte(s) already in hand")
+                return leftover
             } onCancel: {
                 connection.cancel()
             }
@@ -202,17 +335,6 @@ public final class TCPByteStream: ByteStream {
         }
     }
 
-    private static func receive(exactly count: Int, on connection: NWConnection) async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
-            connection.receive(minimumIncompleteLength: count, maximumLength: count) { data, _, _, error in
-                if let data, data.count == count {
-                    continuation.resume(returning: data)
-                } else {
-                    continuation.resume(throwing: error.map(map) ?? TransportError.closed)
-                }
-            }
-        }
-    }
 
     /// The connection's remote address in numbers, with the interface of a scoped IPv6 address.
     private static func numericPeer(of connection: NWConnection) -> Endpoint? {
@@ -240,7 +362,17 @@ public final class TCPByteStream: ByteStream {
     }
 
     public func read(upTo maxLength: Int) async throws -> Data? {
-        try await withCheckedThrowingContinuation { continuation in
+        let buffered: Data? = inbound.withLock { buffer in
+            guard !buffer.isEmpty else { return nil }
+            let chunk = buffer.prefix(max(1, maxLength))
+            buffer.removeFirst(chunk.count)
+            return Data(chunk)
+        }
+        if let buffered {
+            logFirstRead(buffered)
+            return buffered
+        }
+        let data: Data? = try await withCheckedThrowingContinuation { continuation in
             connection.receive(minimumIncompleteLength: 1, maximumLength: max(1, maxLength)) { data, _, isComplete, error in
                 if let data, !data.isEmpty {
                     continuation.resume(returning: data)
@@ -253,10 +385,21 @@ public final class TCPByteStream: ByteStream {
                 }
             }
         }
+        if let data { logFirstRead(data) }
+        return data
+    }
+
+    private func logFirstRead(_ data: Data) {
+        let first = loggedFirstRead.withLock { was in defer { was = true }; return !was }
+        if first {
+            Self.diagnose("stream first read: \(data.count) byte(s): \(String(decoding: data.prefix(32), as: UTF8.self).debugDescription)")
+        }
     }
 
     public func write(_ data: Data) async throws {
         guard !data.isEmpty else { return }
+        let first = loggedFirstWrite.withLock { was in defer { was = true }; return !was }
+        if first { Self.diagnose("stream first write: \(data.count) byte(s)") }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             connection.send(content: data, completion: .contentProcessed { error in
                 if let error {
@@ -271,6 +414,8 @@ public final class TCPByteStream: ByteStream {
     public func close() async {
         connection.cancel()
     }
+
+    fileprivate static func mapForNegotiation(_ error: NWError) -> TransportError { map(error) }
 
     private static func map(_ error: NWError) -> TransportError {
         switch error {
@@ -298,6 +443,37 @@ func dispatchInterval(_ duration: Duration) -> DispatchTimeInterval {
     let (seconds, attoseconds) = duration.components
     guard seconds >= 0, duration > .zero else { return .nanoseconds(0) }
     return .nanoseconds(Int(clamping: seconds.multipliedReportingOverflow(by: 1_000_000_000).partialValue + attoseconds / 1_000_000_000))
+}
+
+/// Reads a SOCKS negotiation in large chunks, keeping whatever arrived behind the reply
+/// (the server's first bytes) instead of asking the connection for exact small pieces.
+private final class NegotiationReader: Sendable {
+    private let connection: NWConnection
+    private let buffer = Mutex(Data())
+
+    init(connection: NWConnection) { self.connection = connection }
+
+    var leftover: Data { buffer.withLock { $0 } }
+
+    func take(_ count: Int) async throws -> Data {
+        while buffer.withLock({ $0.count }) < count {
+            let chunk = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, any Error>) in
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, _, error in
+                    if let data, !data.isEmpty {
+                        continuation.resume(returning: data)
+                    } else {
+                        continuation.resume(throwing: error.map(TCPByteStream.mapForNegotiation) ?? TransportError.closed)
+                    }
+                }
+            }
+            buffer.withLock { $0.append(chunk) }
+        }
+        return buffer.withLock { buffer in
+            let taken = Data(buffer.prefix(count))
+            buffer.removeFirst(count)
+            return taken
+        }
+    }
 }
 
 /// Resumes a connect continuation exactly once, whichever of ready, failure, timeout or cancellation

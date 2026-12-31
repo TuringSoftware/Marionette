@@ -139,6 +139,18 @@ public struct AppleScreenSharingBackend: RemoteDesktopBackend {
                 await stream.close()
                 throw .cancelled
             }
+            // High Performance media is UDP to this device; a stream through
+            // a system SOCKS proxy can never carry it. The embedded
+            // Tailscale node's proxy can: its UDP relay forwards media
+            // addressed to the node. Say so before the login, so the ladder
+            // steps down to Standard at once instead of after a full sign-in
+            // that also counts against the account's login attempts.
+            if request.options.mode == .require(.highPerformance), stream.usesProxy, !stream.supportsDatagramRelay {
+                diagnostics?("attempt \(attempt): High Performance over a proxied stream cannot carry media; stepping down before login")
+                await stream.close()
+                throw .modeUnavailable(mode: .highPerformance, reason: .tunnelled)
+            }
+            diagnostics?("attempt \(attempt): stream open (proxy=\(stream.usesProxy)), mode=\(request.options.mode)")
             let streamIsMetered = stream.isMetered
 
             if attempt == 1 { request.progress(.negotiating) }
@@ -149,6 +161,8 @@ public struct AppleScreenSharingBackend: RemoteDesktopBackend {
             // chooses between asking them and a session of their own.
             configuration.requestsSessionSelect = true
             configuration.keyLog = keyLog
+            configuration.diagnostics = diagnostics
+            configuration.splitsSRPFirstMessage = stream.usesProxy
             if let loginTypes { configuration.securityTypes = loginTypes }
             if let viewerVersions { configuration.viewerVersions = viewerVersions }
             configuration.requiresSRP = request.options.requiresServerAuthentication
@@ -197,6 +211,7 @@ public struct AppleScreenSharingBackend: RemoteDesktopBackend {
                     () async throws(ARDError) in try await connection.open()
                 }
             } catch {
+                diagnostics?("attempt \(attempt): login/open failed: \(String(describing: error))")
                 await connection.close()
                 switch error {
                 case .authenticationFailed:
@@ -249,6 +264,7 @@ public struct AppleScreenSharingBackend: RemoteDesktopBackend {
                 keyStyle: ARDConnection.isMac(offering: established.offeredSecurityTypes) ? .mac : .standard,
                 inputKey: established.inputKey, timing: timing, diagnostics: diagnostics
             )
+            diagnostics?("controlMode=\(request.options.controlMode) serverInitFlags=\(established.serverInit.flags?.rawValue ?? 0) encryptedInput=\(established.inputKey != nil)")
             await session.start()
             if mode == .highPerformance { request.progress(.startingMedia) }
             // The session is handed over once it has a picture to show. The gate takes the first
