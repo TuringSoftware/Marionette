@@ -14,3 +14,6 @@
 	path = Packages/SwiftVNCClient/Sources/CLibVNCClient/libvncserver
 	url = https://github.com/LibVNC/libvncserver.git
 	shallow = true
+[submodule "ThirdParty/libtailscale"]
+	path = ThirdParty/libtailscale
+	url = https://github.com/tailscale/libtailscale.git

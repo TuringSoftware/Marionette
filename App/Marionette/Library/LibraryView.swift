@@ -16,6 +16,7 @@ struct LibraryView: View {
     @State private var helpTopic: HelpTopic?
     @State private var pendingDeletion: LibraryModel.Item?
     @State private var showsSettings = false
+    @State private var tailscale = EmbeddedTailscale.shared
     @State private var showsSSHKeys = false
     @State private var showsSupport = false
     private let addComputerTip = AddComputerTip()
@@ -23,6 +24,7 @@ struct LibraryView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -138,7 +140,7 @@ struct LibraryView: View {
                     cardGrid {
                         ForEach(library.items) { item in
                             Button { connect(item.configuration) } label: {
-                                ComputerCard(item: item, now: library.now)
+                                ComputerCard(item: item, now: library.now, isInFront: isInFront)
                             }
                             .buttonStyle(.plain)
                             .contextMenu { contextMenu(for: item) }
@@ -241,6 +243,22 @@ struct LibraryView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
+    private var globeColour: Color {
+        switch tailscale.globeState {
+        case .off: .secondary
+        case .connecting: .orange
+        case .connected: .green
+        }
+    }
+
+    private var globeValue: String {
+        switch tailscale.globeState {
+        case .off: String(localized: "Off")
+        case .connecting: String(localized: "Connecting")
+        case .connected: String(localized: "Connected")
+        }
+    }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
@@ -249,6 +267,18 @@ struct LibraryView: View {
                 // The tip is a presented popover; the editor can only be presented once it is gone.
                 BarButtonTipPresenter.dismissShown { editor = library.editorForNewComputer() }
             }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { tailscale.toggle() } label: {
+                // Grey not connected, orange connecting, green connected.
+                Image(systemName: "globe")
+                    .foregroundStyle(globeColour)
+                    .symbolEffect(.pulse, isActive: tailscale.globeState == .connecting && !reduceMotion)
+            }
+            .accessibilityIdentifier("tailscale-toggle")
+            .accessibilityLabel("Embedded Tailscale")
+                    .accessibilityValue(globeValue)
+            .accessibilityHint("Routes Tailscale addresses through the embedded node.")
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button("Settings", systemImage: "gear") { BarButtonTipPresenter.dismissShown { showsSettings = true } }

@@ -307,6 +307,9 @@ private final class CoalescingSOCKSProxy: Sendable {
         )
         #expect(stream.usesProxy)
         #expect(stream.connectedPeer == nil)
+        // The onwards connect is timed on its own, for the ping circle:
+        // the handshake RTT of this connection only reached the proxy.
+        #expect(stream.proxyConnectRoundTrip != nil)
         var received = Data()
         while received.count < greeting.count, let chunk = try await stream.read(upTo: 64) { received.append(chunk) }
         #expect(received == greeting)
@@ -325,6 +328,53 @@ private final class CoalescingSOCKSProxy: Sendable {
         #expect(stream.connectedPeer == nil)
         #expect(try await stream.read(upTo: 12) == Data("RFB 003.889\n".utf8))
         await stream.close()
+    }
+
+    @Test func anEmbeddedProxyThatRefusesItsCredentialIsNotBypassed() async throws {
+        // The destination would answer a direct dial; with our own credential
+        // refused, the connection must fail rather than dial it directly.
+        let destination = try await GreetingServer()
+        let proxy = try await CoalescingSOCKSProxy(destinationGreeting: Data(), requiresLogin: true)
+        await #expect(throws: TransportError.self) {
+            _ = try await TCPByteStream.connect(
+                to: Endpoint(host: "127.0.0.1", port: destination.port), timeout: .seconds(5),
+                socksProxy: Endpoint(host: "127.0.0.1", port: proxy.port),
+                credential: ("tsnet", "wrong")
+            )
+        }
+    }
+
+    @Test func aTailnetDialWithNoEmbeddedProxySaysWhyInsteadOfDiallingDirectly() async {
+        TCPByteStream.embeddedProxyProvider.withLock { $0 = { .init(proxy: nil, detail: "node still starting") } }
+        defer { TCPByteStream.embeddedProxyProvider.withLock { $0 = nil } }
+        do {
+            _ = try await TCPByteStream.connect(to: Endpoint(host: "mac.example.ts.net", port: 5900), timeout: .seconds(5))
+            Issue.record("expected the dial to fail")
+        } catch let error as TransportError {
+            #expect(error.explanation.contains("embedded Tailscale is not ready: node still starting"))
+        } catch {
+            Issue.record("unexpected error \(error)")
+        }
+    }
+
+    @Test func tailnetHostsAreRecognised() {
+        #expect(TCPByteStream.isTailnetHost("mac.example.ts.net"))
+        #expect(TCPByteStream.isTailnetHost("mac.example.ts.net."))
+        #expect(TCPByteStream.isTailnetHost("100.64.1.2"))
+        #expect(TCPByteStream.isTailnetHost("100.127.255.255"))
+        #expect(!TCPByteStream.isTailnetHost("192.0.2.20"))
+        #expect(!TCPByteStream.isTailnetHost("mac.local"))
+        #expect(!TCPByteStream.isTailnetHost("100.64.foo.1.2"))
+        #expect(!TCPByteStream.isTailnetHost("100.64.999.999"))
+        #expect(!TCPByteStream.isTailnetHost("100.128.1.2"))
+        #expect(!TCPByteStream.isTailnetHost("100.64.1"))
+        #expect(!TCPByteStream.isTailnetHost("fd7a:115c:a1e0::zzzz"))
+    }
+
+    @Test func peerHostsMatchIgnoringCaseAndATrailingDot() {
+        #expect(TCPByteStream.normalisedHost("Mac.Example.TS.Net.") == "mac.example.ts.net")
+        #expect(TCPByteStream.normalisedHost("mac.example.ts.net") == "mac.example.ts.net")
+        #expect(TCPByteStream.normalisedHost("100.64.1.2") == "100.64.1.2")
     }
 
     @Test func aProxyInTheSystemSettingsIsFoundForEachDestination() {

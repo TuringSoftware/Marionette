@@ -74,6 +74,10 @@ public final class SessionModel: Identifiable {
     public nonisolated let id: UUID
     public private(set) var computer: ComputerConfiguration
     public private(set) var phase: SessionPhase = .connecting(nil)
+    /// The address this session actually connected to, of the computer's
+    /// several: what the toolbar's ping measures, and whether it is a
+    /// tailnet address decides that circle's colour.
+    public private(set) var connectedEndpoint: Endpoint?
     public private(set) var info: SessionInfo?
     public private(set) var layout: DesktopLayout = .empty
     public private(set) var features = SessionFeatures()
@@ -534,6 +538,7 @@ public final class SessionModel: Identifiable {
     private func attach(_ outcome: ConnectionLadder.Outcome) {
         let session = outcome.session
         self.session = session
+        connectedEndpoint = outcome.computer.endpoint
         isOnFallbackRung = !outcome.usesOwnProtocol
         tunnel = outcome.ssh
         // Subscribe before reading the current values so that nothing can slip between the two.

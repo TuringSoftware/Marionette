@@ -47,17 +47,22 @@ mode, and works with any VNC server as a fallback.
 - **Displays.** Fits the remote display to the device, shows a second display in its own window on
   iPad, and drives an external monitor (mirrored, external only, or both displays).
 - **Discovery.** Finds Macs and SSH servers nearby with Bonjour; passwords and keys stay in the keychain.
+- **Tailscale.** An embedded Tailscale node (no separate Tailscale app): sign in once in
+  Settings, and computers can be reached over your tailnet from anywhere, High Performance
+  included. Local and Tailscale addresses are both tried; the library globe shows the node's
+  state, each computer card whether it can be reached, and the session toolbar the round-trip
+  time and whether the path is direct or relayed.
 - **Resilience.** Falls back from High Performance to Standard on a poor network and reconnects after
   interruptions.
 
 ## Building
 
-Needs a Mac with Xcode 27.1 or later (with the iOS platform) and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
-(`brew install xcodegen`). The app runs on iOS and iPadOS 26 or later.
+Needs a Mac with Xcode 27.1 or later (with the iOS platform), [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+(`brew install xcodegen`) and Go (`brew install go`, to build the embedded Tailscale node). The app runs on iOS and iPadOS 26 or later.
 
 ```
 git clone <repository> && cd <repository>
-Scripts/bootstrap.sh          # fetches the pinned dependencies, builds OpenSSL (about ten minutes), makes the Xcode project
+Scripts/bootstrap.sh          # fetches the pinned dependencies, builds OpenSSL and TailscaleKit (about ten minutes), makes the Xcode project
 open Marionette.xcodeproj     # choose your team under Signing & Capabilities, then run the Marionette scheme
 ```
 

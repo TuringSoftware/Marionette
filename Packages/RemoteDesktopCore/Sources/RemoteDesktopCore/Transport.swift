@@ -54,10 +54,21 @@ public protocol ByteStream: Sendable {
     /// Whether the network this stream runs over is metered (cellular, a personal hotspot); `nil`
     /// when the stream cannot tell.
     var isMetered: Bool? { get }
+    /// Whether a proxy carries this stream, so datagrams cannot reach this
+    /// device from the peer (High Performance media cannot work).
+    var usesProxy: Bool { get }
+    /// Whether datagrams can still reach this device through a relay
+    /// despite ``usesProxy``: the stream runs through the embedded
+    /// Tailscale node, whose UDP relay forwards media addressed to the
+    /// node's tailnet address. False for a system proxy, which has no
+    /// such relay.
+    var supportsDatagramRelay: Bool { get }
 }
 
 extension ByteStream {
     public var isMetered: Bool? { nil }
+    public var usesProxy: Bool { false }
+    public var supportsDatagramRelay: Bool { false }
 }
 
 /// One received datagram and when it arrived. Rate control needs the arrival time measured as close

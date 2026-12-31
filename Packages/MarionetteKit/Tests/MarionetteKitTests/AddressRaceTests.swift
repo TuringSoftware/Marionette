@@ -150,7 +150,13 @@ private struct ScriptedNetwork: TransportFactory {
             } catch { return error }
         }
         #expect(await failure(isReconnecting: false) == .identityUnverifiable(detail: ""))
-        #expect(await failure(isReconnecting: true) == .unreachable(host: "Test Mac", detail: ""))
+        // The addresses' own failures ride along as the detail, so a person
+        // can see why each address did not answer.
+        guard case .unreachable(let host, let detail)? = await failure(isReconnecting: true) else {
+            Issue.record("expected unreachable"); return
+        }
+        #expect(host == "Test Mac")
+        #expect(detail.contains("vpn.example.com"))
     }
 
     @Test @MainActor func aSessionGoesOnToTheNextAddress() async throws {

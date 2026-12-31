@@ -5,7 +5,8 @@
 # Everything a fresh clone needs before it builds: the pinned third-party sources (git submodules
 # at upstream release tags, see .gitmodules), OpenSSL built for each platform, and the Xcode project.
 #
-# Needs Xcode (27.1 or later, with the iOS platform installed) and xcodegen (brew install xcodegen).
+# Needs Xcode (27.1 or later, with the iOS platform installed), xcodegen (brew install xcodegen)
+# and Go (brew install go), which builds the embedded Tailscale node (libtailscale).
 #
 #   Scripts/bootstrap.sh
 set -euo pipefail
@@ -21,6 +22,7 @@ xcode_version="$(xcodebuild -version | awk 'NR == 1 { print $2 }')"
 xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1 || fail "the iOS platform is missing: Xcode → Settings → Components."
 command -v perl >/dev/null || fail "perl is needed to configure OpenSSL."
 command -v xcodegen >/dev/null || fail "xcodegen is needed to make the Xcode project: brew install xcodegen"
+command -v go >/dev/null || fail "Go is needed to build libtailscale: brew install go"
 echo "    Xcode $xcode_version, xcodegen $(xcodegen --version | awk '{ print $NF }')"
 
 echo "==> Fetching the pinned dependencies"
@@ -32,6 +34,9 @@ git submodule foreach --quiet 'printf "    %-60s %s\n" "$sm_path" "$(git describ
 
 echo "==> Building OpenSSL"
 Scripts/build-deps.sh
+
+echo "==> Building TailscaleKit"
+Scripts/build-tailscale.sh
 
 echo "==> Making the Xcode project"
 xcodegen generate --quiet

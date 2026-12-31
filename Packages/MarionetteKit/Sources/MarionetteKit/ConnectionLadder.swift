@@ -121,14 +121,18 @@ public struct LiveTransportFactory: TransportFactory {
         // Behind an SSH server of its own the computer cannot be dialled from here.
         guard !Self.isSimulated(computer), !computer.tunnel.isEnabled || computer.tunnelServerIsComputer else { return ReachedAddress() }
         let endpoint = computer.tunnel.isEnabled ? computer.tunnelServer : computer.endpoint
+        TCPByteStream.diagnose("reach \(endpoint) (tunnel=\(computer.tunnel.isEnabled))")
         do {
             let stream = try await TCPByteStream.connect(to: endpoint)
             let latency = await stream.handshakeRoundTrip()
+            TCPByteStream.diagnose("reach \(endpoint) OK latency=\(latency.map { "\($0)" } ?? "unknown") proxy=\(stream.usesProxy)")
             return ReachedAddress(latency: latency, stream: computer.tunnel.isEnabled ? nil : stream)
         } catch TransportError.localNetworkDenied {
+            TCPByteStream.diagnose("reach \(endpoint) FAILED: local network denied")
             throw .localNetworkDenied
         } catch {
-            guard computer.tunnel.isEnabled else { throw .unreachable(host: endpoint.host, detail: "") }
+            TCPByteStream.diagnose("reach \(endpoint) FAILED: \(String(describing: error))")
+            guard computer.tunnel.isEnabled else { throw .unreachable(host: endpoint.host, detail: String(describing: error)) }
             throw SSHConnectionError.unreachable(error as? TransportError ?? .closed).tunnelFailure(server: endpoint)
         }
     }
@@ -346,7 +350,8 @@ public struct ConnectionLadder: Sendable {
         if let refusal, !(isReconnecting && race.isIncomplete) { throw refusal }
         if race.failures.contains(.localNetworkDenied) { throw .localNetworkDenied }
         if computer.tunnel.isEnabled, let failure = race.failures.first { throw failure }
-        throw .unreachable(host: computer.displayName, detail: "")
+        throw .unreachable(host: computer.displayName,
+                           detail: Array(Set(race.failures.map(\.message))).joined(separator: " "))
     }
 
     private func connect(
@@ -400,6 +405,7 @@ public struct ConnectionLadder: Sendable {
                 }
                 return Outcome(session: session, computer: computer, step: step, fallbacks: fallbacks, usesOwnProtocol: isOwn, ssh: transport.ssh)
             } catch {
+                TCPByteStream.diagnose("ladder: \(step.backendID) \(step.mode) failed: \(error.message)")
                 if case .otherProtocol = error { otherProtocolBackends.insert(step.backendID) }
                 let next = steps[(index + 1)...].first(where: remains)
                 guard let next, Self.shouldFallBack(after: error, from: step, to: next) else {

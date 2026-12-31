@@ -22,6 +22,7 @@ struct ComputerEditorView: View {
     @State private var showsPasswordSecurity = false
     @State private var showsSSHKeys = false
     @State private var showsHelp = false
+    @State private var showsTailscaleDevices = false
     @State private var ownerCheck = OwnerCheck.unavailable
     @State private var confirmsDiscard = false
     @State private var confirmsDelete = false
@@ -84,6 +85,17 @@ struct ComputerEditorView: View {
             } message: { problem in
                 Text(problem)
             }
+            .sheet(isPresented: $showsTailscaleDevices) {
+                TailscaleDevicePicker { address in
+                    if let empty = model.addresses.first(where: { $0.text.isEmpty }) {
+                        model.setAddress(address, of: empty.id)
+                        model.commitAddress(of: empty.id)
+                    } else if let first = model.addresses.first {
+                        model.setAddress(address, of: first.id)
+                        model.commitAddress(of: first.id)
+                    }
+                }
+            }
             .sheet(isPresented: $showsHelp) {
                 HelpSheet(topic: .enableScreenSharing)
             }
@@ -125,6 +137,7 @@ struct ComputerEditorView: View {
                 .focused($focus, equals: .address(field.id))
                 .accessibilityIdentifier(index == 0 ? "address" : "address-\(index + 1)")
             }
+            Button("Choose from Tailscale…") { showsTailscaleDevices = true }
         } footer: {
             if let problem = model.addressProblem {
                 Label(problem, systemImage: "exclamationmark.circle")

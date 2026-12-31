@@ -31,7 +31,7 @@ struct SessionToolbar: View {
         let ruler: ToolbarRuler
         let flow: ToolbarLayout.Flow
         let slots: [ToolbarLayout.Slot]?
-        let isOut, isFullScreen, showsFold: Bool
+        let isOut, isFullScreen, showsFold, showsPing: Bool
     }
 
     var body: some View {
@@ -42,8 +42,12 @@ struct SessionToolbar: View {
             // The button that hides the bar, the tools and the More menu, as far as there is room. The menu has
             // everything, and is the last to go.
             let places = bar.places(above: bottom)
-            let tools = SessionTool.fitting(ui.toolbarTools.filter(session.offers), room: places - 2)
+            // The ping circle takes the bar's last place when there is one
+            // to spare beyond the fold button and the More menu.
+            let showsPing = ui.showsToolbar && places >= 3
+            let tools = SessionTool.fitting(ui.toolbarTools.filter(session.offers), room: places - (showsPing ? 3 : 2))
             let slots = ui.showsToolbar && places > 0 ? bar.slots(for: tools, afterFold: places > 1) : nil
+            let pingIndex = showsPing ? (slots?.map(\.index).max() ?? 0) + 1 : nil
             let isFullScreen = ui.showsFullScreen
             // Hidden in full screen, the button fades after a few seconds without a touch, so that nothing is
             // left over the picture when a mouse is used. With VoiceOver it stays: the touch that brings it
@@ -53,10 +57,10 @@ struct SessionToolbar: View {
             let motion: Animation? = reduceMotion ? nil : .smooth(duration: 0.4)
             ZStack {
                 ZStack {
-                    if !isFullScreen { title(beside: bar, slots: slots) }
+                    if !isFullScreen { title(beside: bar, slots: slots, pingIndex: pingIndex) }
                     if showsFold || slots != nil {
                         // It hangs on that button, and goes where it goes as one.
-                        rest(of: bar, slots: slots, showsFold: showsFold)
+                        rest(of: bar, slots: slots, showsFold: showsFold, pingIndex: pingIndex)
                             .geometryGroup()
                             .offset(x: bar.fold.x, y: bar.fold.y)
                             .transition(.opacity)
@@ -71,7 +75,7 @@ struct SessionToolbar: View {
             // A window that is turned is animated by the system, and the bar moves in it. In one that is opened
             // or dragged to another size it is in its place at once.
             .animation(UIView.inheritedAnimationDuration > 0 ? motion : nil, value: proxy.size)
-            .animation(motion, value: Look(ruler: ruler, flow: flow, slots: slots, isOut: ui.showsToolbar, isFullScreen: isFullScreen, showsFold: showsFold))
+            .animation(motion, value: Look(ruler: ruler, flow: flow, slots: slots, isOut: ui.showsToolbar, isFullScreen: isFullScreen, showsFold: showsFold, showsPing: showsPing))
             // The touch that brought the button back is what the tip asks for.
             .onChange(of: isFaded) { if !isFaded { hiddenControlsTip.invalidate(reason: .actionPerformed) } }
         }
@@ -101,8 +105,8 @@ struct SessionToolbar: View {
     /// more of them or for fewer, those that stay move together or apart, and the others come after that and
     /// go before it. Along the way that the bar does not go there is no more than that first button: going
     /// the other way is rolling up there and out here.
-    private func rest(of bar: ToolbarLayout, slots: [ToolbarLayout.Slot]?, showsFold: Bool) -> some View {
-        let glass = glass(of: bar, slots: slots)
+    private func rest(of bar: ToolbarLayout, slots: [ToolbarLayout.Slot]?, showsFold: Bool, pingIndex: Int?) -> some View {
+        let glass = glass(of: bar, slots: slots, pingIndex: pingIndex)
         // Of what comes and goes while others move.
         let givesWay = AnyTransition.asymmetric(
             insertion: .opacity.animation(.smooth(duration: 0.2).delay(0.25)),
@@ -128,6 +132,11 @@ struct SessionToolbar: View {
                         ZStack {
                             // The Mac gets no touch that falls between two buttons.
                             Color.clear.contentShape(.rect).onTapGesture {}.accessibilityHidden(true).placed(at: glass)
+                            if let pingIndex {
+                                ConnectionPing(session: session)
+                                    .position(bar.place(pingIndex))
+                                    .transition(givesWay)
+                            }
                             ForEach(slots) { slot in
                                 Group {
                                     if let tool = slot.tool {
@@ -153,8 +162,8 @@ struct SessionToolbar: View {
         }
     }
 
-    private func glass(of bar: ToolbarLayout, slots: [ToolbarLayout.Slot]?) -> CGRect {
-        bar.glass(to: slots?.map(\.index).max() ?? 0)
+    private func glass(of bar: ToolbarLayout, slots: [ToolbarLayout.Slot]?, pingIndex: Int?) -> CGRect {
+        bar.glass(to: pingIndex ?? slots?.map(\.index).max() ?? 0)
     }
 
     // MARK: Title
@@ -162,8 +171,8 @@ struct SessionToolbar: View {
     /// Where the system has it: in the middle of the window or, if the bar is in the way there, beside
     /// Disconnect; and at the top over a bar at the side. Without room for it there is none.
     @ViewBuilder
-    private func title(beside bar: ToolbarLayout, slots: [ToolbarLayout.Slot]?) -> some View {
-        let glass = glass(of: bar, slots: slots).offsetBy(dx: bar.fold.x, dy: bar.fold.y)
+    private func title(beside bar: ToolbarLayout, slots: [ToolbarLayout.Slot]?, pingIndex: Int?) -> some View {
+        let glass = glass(of: bar, slots: slots, pingIndex: pingIndex).offsetBy(dx: bar.fold.x, dy: bar.fold.y)
         let free: ClosedRange<Double>? = switch flow {
         case .row where bar.isLeft: Self.range(from: glass.maxX + 12, to: bar.leave.x - bar.thickness / 2 - 12)
         case .row: Self.range(from: bar.leave.x + bar.thickness / 2 + 12, to: glass.minX - 12)

@@ -42,6 +42,15 @@ public actor ARDConnection {
         public var keyLog: (@Sendable (String) -> Void)?
         /// The versions ViewerInfo gives. For protocol experiments.
         public var viewerVersions = ClientMessage.viewerVersions
+        /// Receives one line per handshake step (security types offered and
+        /// chosen, login verdict, initialisation): for support logs. Never
+        /// carries credentials.
+        public var diagnostics: (@Sendable (String) -> Void)?
+        /// Send SRP's type byte apart from message 1, with a pause between.
+        /// Only for a stream a relay forwards in its own chunks (a SOCKS
+        /// proxy): a direct stream keeps the one write upstream verified,
+        /// and pays no pause. See ``logInWithSRP``.
+        public var splitsSRPFirstMessage = false
 
         public init() {}
     }
@@ -133,7 +142,9 @@ public actor ARDConnection {
     /// credentials only once it knows a Mac is answering.
     public func expectAppleServer() async throws(ARDError) {
         guard !hasCheckedServerVersion else { return }
+        configuration.diagnostics?("handshake: waiting for the server banner")
         let serverVersion = try await read { (reader: inout WireReader) throws(WireError) in try ProtocolVersion.parse(&reader) }
+        configuration.diagnostics?("handshake: banner RFB \(serverVersion.description)")
         guard serverVersion == .apple else {
             throw .otherProtocol(String(localized: "The computer isn’t a Mac with Screen Sharing (it speaks RFB \(serverVersion.description)).", bundle: #bundle))
         }
@@ -146,6 +157,7 @@ public actor ARDConnection {
     /// Mac's session-select offer if it sends one.
     public func logIn(username: String, password: String) async throws(ARDError) -> LoggedIn {
         try await expectAppleServer()
+        configuration.diagnostics?("handshake: sending client version, waiting for security types")
         outbound.send(ProtocolVersion.apple.encoded)
 
         let offered: [SecurityType]
@@ -155,6 +167,7 @@ public actor ARDConnection {
         case .types(let types):
             offered = types
         }
+        configuration.diagnostics?("handshake: security types offered \(offered.map(\.rawValue))")
         // A classic VNC password agrees no key, so a session after it cannot be encrypted.
         let usable = configuration.requiresEncryption ? configuration.securityTypes.filter { $0 != .vncPassword } : configuration.securityTypes
         guard let chosen = usable.first(where: offered.contains) else {
@@ -166,14 +179,15 @@ public actor ARDConnection {
         guard chosen == .srp || !configuration.requiresSRP else {
             throw .unsupported("the server offers no login that proves its identity (offered \(offered))")
         }
-        // SRP's first message begins with the type byte and goes with it in one write (see
-        // ``logInWithSRP``); the other logins wait for the Mac after the type.
+        // SRP sends its own type byte, apart from message 1 (see ``logInWithSRP``); the other
+        // logins wait for the Mac after the type.
+        configuration.diagnostics?("handshake: chose security type \(chosen.rawValue) (\(chosen))")
         if chosen != .srp { outbound.send(Data([chosen.rawValue])) }
 
         let wrapKey: Data?
         switch chosen {
         case .srp:
-            wrapKey = try await logInWithSRP(username: username, password: password)
+            wrapKey = try await logInWithSRP(username: username, password: password, isMac: Self.isMac(offering: offered))
         case .vncPassword:
             try await logInWithVNCPassword(password)
             wrapKey = nil
@@ -181,7 +195,9 @@ public actor ARDConnection {
             wrapKey = try await logInWithDiffieHellman(username: username, password: password)
         }
 
+        configuration.diagnostics?("handshake: login exchange done, waiting for the result word")
         let result = try await read { (reader: inout WireReader) throws(WireError) in try reader.u32() }
+        configuration.diagnostics?("handshake: login result word \(result)")
         guard result == 0 else {
             // To a 003.889 viewer the Mac sends the result word alone: no reason follows.
             throw .authenticationFailed
@@ -190,7 +206,9 @@ public actor ARDConnection {
         var flags: ClientInitFlags = [.shared, .extended]
         if configuration.requestsSessionSelect { flags.insert(.sessionSelect) }
         outbound.send(ClientMessage.clientInit(flags))
+        configuration.diagnostics?("handshake: ClientInit sent, waiting for ServerInit")
         let serverInit = try await read { (reader: inout WireReader) throws(WireError) in try ServerInit.parse(&reader, extended: true) }
+        configuration.diagnostics?("handshake: ServerInit received (flags \(String(describing: serverInit.flags)))")
         guard let serverFlags = serverInit.flags else {
             throw .unsupported("the server did not answer with Apple's extended initialisation")
         }
@@ -283,6 +301,7 @@ public actor ARDConnection {
             try outbound.startSealing(with: keys)
             if serverInit.acceptedMessages?.contains(ClientMessageType.encryptedInputEvent) == true { inputKey = keys.key }
         }
+        configuration.diagnostics?("handshake: record layer \(opener != nil ? "encrypted" : "clear"), established")
         isEstablished = true
 
         return Established(
@@ -294,18 +313,44 @@ public actor ARDConnection {
     /// Security type 36, from the choice of type on. Returns the key the rekey is wrapped under,
     /// once the Mac has proved it holds the account's verifier.
     ///
-    /// The type byte and message 1 go in one write, which arrives in one piece. screensharingd
-    /// parses message 1 according to what it read with the type byte: with nothing, it expects the
-    /// type again in front of the message; with the message behind it, it expects the length at
-    /// once. Sent apart, the two could still arrive together (a busy client, a lost segment, a
-    /// tunnel), and macOS 15.6 then loops on "SRP invalid step" until the daemon is restarted.
-    private func logInWithSRP(username: String, password: String) async throws(ARDError) -> Data {
+    /// screensharingd parses message 1 according to what it read with the type byte: with nothing,
+    /// it expects the type again in front of the message; with the message behind it, it expects
+    /// the length at once, and a message split across reads is misread either way (verified
+    /// against a real Mac: one write works, a split after the type byte or inside the message
+    /// gets no challenge, the type alone then the whole message works). One write is not one
+    /// read through a relay: the embedded Tailscale node's SOCKS5 proxy forwards in its own
+    /// chunks, so the combined write can arrive split and the login dies after the banner.
+    /// Through a relay, send the type alone first, let it land, then the whole message (type repeated) in one
+    /// write: whichever chunking the relay does to the first write, the Mac is then waiting for
+    /// exactly the second. A server that is not a Mac (wayshare) wants no repeated type: its
+    /// message 1 starts with the length, as it did when the two went in one write.
+    private func logInWithSRP(username: String, password: String, isMac: Bool) async throws(ARDError) -> Data {
+        let message: Data
         do {
-            outbound.send(try SRPLogin.firstMessage(username: username))
+            message = try SRPLogin.firstMessage(username: username, repeatsType: isMac)
         } catch {
             throw .credentialTooLong
         }
+        if configuration.splitsSRPFirstMessage {
+            outbound.send(Data([SecurityType.srp.rawValue]))
+            // Wait until the type byte has actually been handed to the transport, then give the
+            // relay a beat to deliver it on its own before the message follows.
+            // Bounded: a write that fails never drains the queue, and a
+            // cancelled login must not spin here.
+            let drainDeadline = ContinuousClock.now + .seconds(2)
+            while outbound.queuedBytes > 0, ContinuousClock.now < drainDeadline, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            try? await Task.sleep(for: .milliseconds(150))
+            outbound.send(message)
+        } else {
+            // Direct: type and message in one write, as upstream verified.
+            // A non-Mac server wants no repeated type inside that write.
+            outbound.send(isMac ? message : Data([SecurityType.srp.rawValue]) + message)
+        }
+        configuration.diagnostics?("handshake: SRP message 1 sent, waiting for the challenge")
         let challenge = try await read { (reader: inout WireReader) throws(WireError) in try SRPLogin.Challenge.parse(&reader) }
+        configuration.diagnostics?("handshake: SRP challenge received (iterations \(challenge.iterations), salt \(challenge.salt.count) bytes)")
         // A tenth of a second of PBKDF2 and three 4096-bit exponentiations: off the shared pool.
         let random = configuration.random
         let outcome: Result<SRPLogin.Response, SRPLogin.LoginError> = await withCheckedContinuation { continuation in
@@ -329,10 +374,13 @@ public actor ARDConnection {
             throw .protocolViolation("SRP login: \(error)")
         }
         outbound.send(response.message)
+        configuration.diagnostics?("handshake: SRP proof sent, waiting for the verdict")
         switch try await read({ (reader: inout WireReader) throws(WireError) in try SRPLogin.parseVerdict(&reader) }) {
         case .refused:
+            configuration.diagnostics?("handshake: SRP verdict REFUSED (wrong password or account not allowed)")
             throw .authenticationFailed
         case .accepted(let serverProof):
+            configuration.diagnostics?("handshake: SRP verdict accepted, server proof \(serverProof.count) bytes")
             do {
                 try SRPLogin.verify(serverProof: serverProof, expected: response.expectedServerProof)
             } catch {

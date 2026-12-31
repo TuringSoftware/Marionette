@@ -145,6 +145,7 @@ private final class SessionLifecycle {
 
 private struct RootView<Content: View>: View {
     let bootstrap: Bootstrap
+    @Environment(\.scenePhase) private var scenePhase
     @ViewBuilder var content: (AppEnvironment) -> Content
 
     var body: some View {
@@ -160,7 +161,10 @@ private struct RootView<Content: View>: View {
                 Color(uiColor: .systemBackground).ignoresSafeArea()
             }
         }
-        .task { await bootstrap.start() }
+        .task { EmbeddedTailscale.shared.startAtLaunch(); await bootstrap.start() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { EmbeddedTailscale.shared.checkLoopbackHealth() }
+        }
         #if DEBUG
         .task {
             if ProcessInfo.processInfo.arguments.contains("-MarionetteMeasurePasteboard") { await PasteboardMeasurement.run() }

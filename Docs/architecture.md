@@ -23,6 +23,12 @@ Each layer depends only on the ones below it.
 
 `Tools/marionettectl` drives the back ends from a terminal without the app.
 
+The app target also holds the optional embedded Tailscale node (`App/Marionette/Tailscale`,
+off by default). It registers two hooks the transport layer asks: an embedded-proxy provider
+that routes tailnet destinations through the node's loopback SOCKS5 proxy (dialling directly
+when the node is off, so a system VPN keeps working), and a UDP relay starter that carries
+High Performance media back through the node. Nothing below the app target imports Tailscale.
+
 ## Decisions a reader would not guess
 
 - **Apple's protocol is written here, not added to LibVNCClient.** It differs from RFB in the login,

@@ -91,6 +91,14 @@ struct SettingsView: View {
                 }
                 Section {
                     NavigationLink {
+                        TailscaleSettingsView()
+                    } label: {
+                        Label("Tailscale", systemImage: "network")
+                    }
+                    .accessibilityIdentifier("tailscale-settings")
+                }
+                Section {
+                    NavigationLink {
                         SSHKeysPage(store: environment.sshKeys, hostKeys: environment.hostKeys, owner: environment.owner)
                     } label: {
                         Label("SSH Keys", systemImage: "key")
